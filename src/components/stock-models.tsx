@@ -13,6 +13,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { SelectBox } from "@/components/select-box";
 import { Link, useRouter } from "@/i18n/navigation";
 import { Highlight } from "@/components/highlight";
+import { ModelThumb } from "@/components/model-thumb";
 import { sheet } from "@/components/sheet-table";
 import { StockModelMenu, type MenuModel } from "@/components/stock-model-menu";
 import { removeModels, setModelsActive } from "@/lib/actions/stock";
@@ -45,7 +46,7 @@ export type StockModelRow = {
 /*
  * Affichage par appareil, comme pour les commandes. Les cartes à photo
  * restent l'affichage par défaut : c'est l'écran que l'équipe connaît. Le
- * tableau, sans photo, sert à parcourir vite un grand catalogue.
+ * tableau, à petite vignette, sert à parcourir vite un grand catalogue.
  */
 const viewSetting = createDeviceSetting<ListView>({
   key: "daydream.stock.view",
@@ -299,7 +300,7 @@ export function StockModels({
           ))}
         </ul>
       ) : (
-        /* Tableau compact, sans photo. Cinq colonnes ; la catégorie se masque
+        /* Tableau compact, à petite vignette. Cinq colonnes ; la catégorie se masque
            sur téléphone pour que les quatre autres tiennent sans défiler. */
         <div className={sheet.wrapper}>
           <table className={sheet.table}>
@@ -373,14 +374,20 @@ export function StockModels({
                     </div>
                   </td>
                   <td className={cn(sheet.td, "text-start")}>
-                    <span className="block min-w-14 wrap-anywhere">
-                      <Highlight text={model.name} />
-                    </span>
-                    {model.sizes.length > 0 && (
-                      <bdi className="text-muted-foreground block text-xs">
-                        {model.sizes.join(" · ")}
-                      </bdi>
-                    )}
+                    {/* Une petite vignette : on reconnaît le vêtement avant de lire son nom. */}
+                    <div className="flex items-center gap-2">
+                      <ModelThumb photo={model.photo} className="size-10" />
+                      <div className="min-w-0">
+                        <span className="block min-w-14 wrap-anywhere">
+                          <Highlight text={model.name} />
+                        </span>
+                        {model.sizes.length > 0 && (
+                          <bdi className="text-muted-foreground block text-xs">
+                            {model.sizes.join(" · ")}
+                          </bdi>
+                        )}
+                      </div>
+                    </div>
                   </td>
                   <td className={cn(sheet.td, "text-muted-foreground hidden text-start sm:table-cell")}>
                     {model.category ?? "—"}

@@ -198,7 +198,41 @@ export async function getOrdersByEventDate(
     .order("customer_name", { ascending: true })
     .order("id", { ascending: true });
 
-  return (data ?? []) as OrderRow[];
+  return withPhotos((data ?? []) as OrderRow[]);
+}
+
+/**
+ * Ajoute à chaque commande les photos de ses modèles — une seule requête
+ * pour toute la liste. Une photo qui manque n'empêche jamais la liste de
+ * s'afficher : en cas d'erreur, les lignes restent sans vignette.
+ */
+async function withPhotos(rows: OrderRow[]): Promise<OrderRow[]> {
+  if (!rows.length) return rows;
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("order_lines")
+    .select("order_id, article_units ( article_models ( photo_path ) )")
+    .in(
+      "order_id",
+      rows.map((r) => r.id),
+    )
+    .eq("is_active", true)
+    .not("unit_id", "is", null)
+    .order("id", { ascending: true });
+
+  type Raw = {
+    order_id: number;
+    article_units: { article_models: { photo_path: string | null } | null } | null;
+  };
+  const byOrder = new Map<number, string[]>();
+  for (const line of (data ?? []) as unknown as Raw[]) {
+    const path = line.article_units?.article_models?.photo_path;
+    if (!path) continue;
+    const list = byOrder.get(line.order_id) ?? [];
+    if (!list.includes(path)) list.push(path);
+    byOrder.set(line.order_id, list);
+  }
+  return rows.map((r) => ({ ...r, photos: byOrder.get(r.id) ?? [] }));
 }
 
 /**
@@ -224,5 +258,5 @@ export async function getNotReturned(q?: string): Promise<OrderRow[]> {
     .order("return_due_date", { ascending: true })
     .order("id", { ascending: true });
 
-  return (data ?? []) as OrderRow[];
+  return withPhotos((data ?? []) as OrderRow[]);
 }

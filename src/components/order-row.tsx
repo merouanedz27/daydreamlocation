@@ -8,6 +8,8 @@ import { CircleCheck, DollarSign, Phone, Plane } from "lucide-react";
 import { MessageButton } from "@/components/customer-message";
 import { PaymentDrawer } from "@/components/order-payment";
 import { Highlight } from "@/components/highlight";
+import { ModelThumb } from "@/components/model-thumb";
+
 import { Spinner } from "@/components/ui/spinner";
 import { Link } from "@/i18n/navigation";
 import { sendOrQueue } from "@/lib/offline/outbox";
@@ -18,6 +20,9 @@ import { DONE_NAME_CLASS, isOrderDone, type OrderRow as Order } from "@/lib/orde
 import { daysBetween, todayIso } from "@/lib/rental-range";
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/i18n/routing";
+
+/** Vignettes montrées par ligne ; au-delà, « +2 ». */
+const MAX_THUMBS = 4;
 
 /**
  * Une commande sur UNE ligne, comme dans son AppSheet :
@@ -84,6 +89,22 @@ export function OrderListRow({
                 })
               : formatDate(shownDate, locale)}
           </span>
+          {/* Les vêtements de la commande en vignettes : l'équipe sait quoi
+              sortir (ou récupérer) sans ouvrir la fiche. */}
+          {order.photos && order.photos.length > 0 && (
+            <span className="mt-1 flex items-center gap-1">
+              {order.photos.slice(0, MAX_THUMBS).map((path) => (
+                <ModelThumb key={path} photo={path} className="size-8" />
+              ))}
+              {order.photos.length > MAX_THUMBS && (
+                <span className="text-muted-foreground tabular text-xs">
+                  {t("picker.morePhotos", {
+                    n: formatNumber(order.photos.length - MAX_THUMBS, locale),
+                  })}
+                </span>
+              )}
+            </span>
+          )}
         </span>
       </Link>
 

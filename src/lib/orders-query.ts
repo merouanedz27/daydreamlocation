@@ -58,6 +58,12 @@ export type OrderRow = {
   amount_paid: number;
   balance: number | null;
   caution_amount: number;
+  /**
+   * Les photos (`photo_path`) des modèles de la commande, dans l'ordre des
+   * lignes, sans doublon — les vignettes de « Demain » et « Pas rentrés ».
+   * Absent d'un ancien cliché hors ligne : la ligne s'affiche sans.
+   */
+  photos?: string[];
 };
 
 /**

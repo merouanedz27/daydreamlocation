@@ -34,6 +34,7 @@ import { daysBetween, todayIso } from "@/lib/rental-range";
 import { STATUS_BADGE_CLASS, orderTone } from "@/lib/orders-query";
 import { formatDate, formatMoney, formatNumber, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { ModelPhotoButton } from "@/components/model-thumb";
 import type { Locale } from "@/i18n/routing";
 
 const STATUS_KEYS: Record<string, string> = {
@@ -725,13 +726,22 @@ function PieceRow({
   return (
     <li className="border-border border-t first:border-t-0">
       {unit ? (
-        <Link
-          href={`/stock/${unit.model_id}`}
-          title={labels.view}
-          className="hover:bg-accent/60 flex min-h-14 items-center gap-3 px-4 py-3 transition-colors"
-        >
-          {body}
-        </Link>
+        // La vignette À CÔTÉ du lien : la toucher montre le vêtement en grand,
+        // toucher la ligne ouvre la fiche du modèle.
+        <div className="flex items-center ps-4">
+          <ModelPhotoButton
+            photo={unit.article_models?.photo_path}
+            name={line.model_name_snapshot ?? unit.ref_code}
+            className="size-12"
+          />
+          <Link
+            href={`/stock/${unit.model_id}`}
+            title={labels.view}
+            className="hover:bg-accent/60 flex min-h-14 min-w-0 flex-1 items-center gap-3 py-3 ps-3 pe-4 transition-colors"
+          >
+            {body}
+          </Link>
+        </div>
       ) : (
         <div className="flex min-h-14 items-center gap-3 px-4 py-3">{body}</div>
       )}

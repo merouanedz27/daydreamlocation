@@ -150,7 +150,7 @@ export function SaleItemsSection({
   const pickerOptions: PickerOption[] = picker
     ? [...saleUnits.entries()]
         .filter(([id]) => !soldElsewhere(id))
-        .map(([id, { name, unit, price }]) => {
+        .map(([id, { model, name, unit, price }]) => {
           const reason = blockReason(id);
           return {
             option: {
@@ -165,6 +165,7 @@ export function SaleItemsSection({
                 </>
               ),
               trailing: <span className="tabular">{formatMoney(price, locale)}</span>,
+              photo: model.photo_path,
               disabled: Boolean(reason) || unitIds.includes(id),
               featured: true,
             } satisfies PickerOption,

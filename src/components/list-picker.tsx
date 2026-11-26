@@ -13,6 +13,7 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { HighlightText } from "@/components/highlight";
+import { ModelPhotoButton, ModelThumb } from "@/components/model-thumb";
 import { normalizeSearch } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +27,11 @@ export type PickerOption = {
   disabled?: boolean;
   /** Montrée sans rien taper : les choix habituels de CETTE case. */
   featured?: boolean;
+  /**
+   * La photo du modèle (`photo_path`) — une pièce du STOCK. `null` : pièce
+   * sans photo, une icône à la place. Absente : un simple libellé, sans vignette.
+   */
+  photo?: string | null;
 };
 
 /** Préfixe des valeurs tapées dans la recherche, absentes de la liste. */
@@ -205,6 +211,8 @@ export function ListPicker({
               label={<HighlightText text={option.label} q={deferredQuery} />}
               secondary={option.secondary}
               trailing={option.trailing}
+              photo={option.photo}
+              photoName={option.label}
             />
           ))}
           {!visible.length && (!typed || !allowNew) && (
@@ -244,6 +252,8 @@ function PickerRow({
   label,
   secondary,
   trailing,
+  photo,
+  photoName = "",
 }: {
   checked: boolean;
   disabled?: boolean;
@@ -251,15 +261,34 @@ function PickerRow({
   label: React.ReactNode;
   secondary?: React.ReactNode;
   trailing?: React.ReactNode;
+  photo?: string | null;
+  photoName?: string;
 }) {
+  const withPhoto = photo !== undefined;
   return (
-    <li role="option" aria-selected={checked} aria-disabled={disabled || undefined}>
+    <li
+      role="option"
+      aria-selected={checked}
+      aria-disabled={disabled || undefined}
+      className={cn(withPhoto && "flex items-center gap-1 ps-1")}
+    >
+      {/* La vignette À CÔTÉ du bouton de la ligne, pas dedans : la toucher
+          montre le vêtement en grand, toucher la ligne la choisit. */}
+      {withPhoto && (
+        <ModelPhotoButton
+          photo={photo}
+          name={photoName}
+          nested
+          className={cn("size-14", disabled && "opacity-55")}
+        />
+      )}
       <button
         type="button"
         disabled={disabled}
         onClick={onToggle}
         className={cn(
-          "flex min-h-12 w-full items-center gap-3 rounded-md px-3 py-1.5 text-start",
+          "flex min-h-12 w-full min-w-0 items-center gap-3 rounded-md px-3 py-1.5 text-start",
+          withPhoto && "min-h-16 ps-2",
           disabled ? "cursor-not-allowed opacity-55" : "hover:bg-muted active:bg-muted",
         )}
       >
@@ -395,6 +424,7 @@ export function PickerField({
   onClear,
   invalid,
   secondary,
+  photo,
   className,
 }: {
   id?: string;
@@ -404,6 +434,8 @@ export function PickerField({
   onClear?: () => void;
   invalid?: boolean;
   secondary?: React.ReactNode;
+  /** La pièce choisie vient du stock : sa vignette, pour vérifier d'un coup d'œil. */
+  photo?: string | null;
   className?: string;
 }) {
   const t = useTranslations();
@@ -424,6 +456,7 @@ export function PickerField({
           value && onClear ? "pe-12" : "pe-3",
         )}
       >
+        {photo !== undefined && value && <ModelThumb photo={photo} className="size-9" />}
         <span className="min-w-0 flex-1 py-1.5">
           <span className={cn("block truncate", !value && "text-muted-foreground")}>
             {value || placeholder}

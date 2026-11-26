@@ -1047,6 +1047,9 @@
   },
   "picker": {
     "hint": "Cochez un ou plusieurs vêtements, puis validez.",
+    "viewPhoto": "Voir la photo de {name}",
+    "photoHint": "Photo du modèle en stock.",
+    "morePhotos": "+{n}",
     "search": "Rechercher",
     "addNew": "Ajouter « {label} »",
     "emptyHint": "Tapez un nom pour le chercher ou l’ajouter.",

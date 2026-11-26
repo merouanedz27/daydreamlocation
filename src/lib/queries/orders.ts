@@ -333,7 +333,12 @@ export type Order = Tables<"orders">;
  * La jointure ne sert qu'à la RÉFÉRENCE de la pièce et au lien vers sa fiche.
  */
 export type OrderDetailLine = OrderLine & {
-  article_units: { ref_code: string; model_id: number } | null;
+  article_units: {
+    ref_code: string;
+    model_id: number;
+    /** La photo du modèle : la fiche montre le vêtement, pas seulement sa référence. */
+    article_models: { photo_path: string | null } | null;
+  } | null;
   /** La retouche de la pièce, chez le tailleur — une au plus par ligne. */
   line_alterations: {
     id: string;
@@ -358,7 +363,7 @@ async function fetchOrder(id: number): Promise<OrderDetail | null> {
     .select(
       `*, profiles!orders_created_by_fkey ( full_name ),
        returner:profiles!orders_returned_by_fkey ( full_name ),
-       order_lines ( *, article_units ( ref_code, model_id ),
+       order_lines ( *, article_units ( ref_code, model_id, article_models ( photo_path ) ),
          line_alterations ( id, note, status, done_at ) )`,
     )
     .eq("id", id)

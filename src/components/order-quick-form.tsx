@@ -964,6 +964,13 @@ export function OrderQuickForm({
     return sortSizes([...series, ...stock]);
   }
 
+  /** La photo d'une pièce du stock choisie ; `undefined` hors stock (pas de vignette). */
+  function slotPhoto(unitId: number | null | undefined): string | null | undefined {
+    if (!unitId) return undefined;
+    const entry = unitIndex.get(unitId);
+    return entry ? entry.model.photo_path : undefined;
+  }
+
   function pickerOptions(index: number): PickerOption[] {
     const slotNo = catalogSlotOf(index);
     // Une pièce EN PLUS peut être n'importe quoi : tout est proposé.
@@ -971,7 +978,7 @@ export function OrderQuickForm({
     const options: PickerOption[] = [];
 
     const unitOption = (id: number, featured: boolean): PickerOption => {
-      const { unit, name, price } = unitIndex.get(id)!;
+      const { model, unit, name, price } = unitIndex.get(id)!;
       const { reason, taken, elsewhere } = unitState(id, index);
       // Le NOM seulement, à la demande du client : la référence encombrait la
       // ligne. Elle reste trouvable par la recherche.
@@ -993,6 +1000,8 @@ export function OrderQuickForm({
           </>
         ),
         trailing: <span className="tabular">{formatMoney(price, locale)}</span>,
+        // Le vêtement en vignette : l'équipe le reconnaît sans lire la référence.
+        photo: model.photo_path,
         disabled: !windowValid || elsewhere || taken,
         featured,
       };
@@ -1551,6 +1560,7 @@ export function OrderQuickForm({
               )}
               onOpen={() => openPicker(index)}
               onClear={() => applyPicked(index, [])}
+              photo={slotPhoto(slot.unitId)}
               invalid={
                 Boolean(partIssue) || (!!issues.lines && index === 0)
               }
@@ -1563,6 +1573,7 @@ export function OrderQuickForm({
             placeholder={t("orders.quick.pickPlaceholder")}
             onOpen={() => openPicker(index)}
             onClear={() => applyPicked(index, [])}
+            photo={slotPhoto(slot.unitId)}
             // Une ancienne saisie avec sa taille à part (avant les
             // listes) : on la montre plutôt que de la perdre de vue.
             secondary={
