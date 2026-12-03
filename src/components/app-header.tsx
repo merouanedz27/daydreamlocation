@@ -10,6 +10,7 @@ import {
   LayoutGrid,
   WashingMachine,
   LogOut,
+  Megaphone,
   PauseCircle,
   Plane,
   Receipt,
@@ -109,6 +110,7 @@ export function AppHeader({
     ...(showDashboard
       ? [
           { href: "/tableau-de-bord", icon: TrendingUp, label: t("nav.dashboard") },
+          { href: "/messages", icon: Megaphone, label: t("nav.events") },
         ]
       : []),
   ];

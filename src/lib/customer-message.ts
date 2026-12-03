@@ -6,7 +6,7 @@
  * du client, message déjà tapé. L'employé n'a plus qu'à appuyer sur Envoyer.
  */
 import { formatDate, formatMoney } from "@/lib/format";
-import { normalizePhone } from "@/lib/phone";
+import { internationalPhone } from "@/lib/phone";
 import type { Locale } from "@/i18n/routing";
 
 /** Les champs que le texte peut contenir — affichés en aide sous le champ. */
@@ -49,8 +49,7 @@ export function fillMessage(template: string, order: MessageOrder, locale: Local
  * forme est comprise par les deux.
  */
 export function smsHref(phone: string, text: string): string {
-  const normalized = normalizePhone(phone).replace(/^\+|^00/, "");
-  const international = normalized.startsWith("0") ? `213${normalized.slice(1)}` : normalized;
+  const international = internationalPhone(phone);
   return text
     ? `sms:+${international}?&body=${encodeURIComponent(text)}`
     : `sms:+${international}`;

@@ -278,6 +278,92 @@ export type Database = {
         };
         Relationships: [];
       };
+      event_campaign_recipients: {
+        Row: {
+          id: number;
+          campaign_id: string;
+          message_id: string;
+          phone: string;
+          name: string;
+          body: string;
+          status: string;
+          error: string | null;
+          claimed_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          campaign_id: string;
+          message_id?: string;
+          phone: string;
+          name: string;
+          body: string;
+          status?: string;
+          error?: string | null;
+          claimed_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          campaign_id?: string;
+          message_id?: string;
+          phone?: string;
+          name?: string;
+          body?: string;
+          status?: string;
+          error?: string | null;
+          claimed_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "event_campaign_recipients_campaign_id_fkey";
+            columns: ["campaign_id"];
+            isOneToOne: false;
+            referencedRelation: "event_campaigns";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      event_campaigns: {
+        Row: {
+          id: string;
+          title: string;
+          body: string;
+          channel: string;
+          status: string;
+          created_by: string | null;
+          created_at: string;
+          deleted_at: string | null;
+        };
+        Insert: {
+          id: string;
+          title: string;
+          body: string;
+          channel?: string;
+          status?: string;
+          created_by?: string | null;
+          created_at?: string;
+          deleted_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          title?: string;
+          body?: string;
+          channel?: string;
+          status?: string;
+          created_by?: string | null;
+          created_at?: string;
+          deleted_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "event_campaigns_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       expenses: {
         Row: {
           id: number;
@@ -338,8 +424,8 @@ export type Database = {
           created_by: string | null;
           done_at: string | null;
           done_by: string | null;
-          hidden_at: string | null;
           printed_at: string | null;
+          hidden_at: string | null;
         };
         Insert: {
           id?: string;
@@ -351,8 +437,8 @@ export type Database = {
           created_by?: string | null;
           done_at?: string | null;
           done_by?: string | null;
-          hidden_at?: string | null;
           printed_at?: string | null;
+          hidden_at?: string | null;
         };
         Update: {
           id?: string;
@@ -364,8 +450,8 @@ export type Database = {
           created_by?: string | null;
           done_at?: string | null;
           done_by?: string | null;
-          hidden_at?: string | null;
           printed_at?: string | null;
+          hidden_at?: string | null;
         };
         Relationships: [
           {
@@ -397,6 +483,21 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      message_opt_outs: {
+        Row: {
+          phone: string;
+          created_at: string;
+        };
+        Insert: {
+          phone: string;
+          created_at?: string;
+        };
+        Update: {
+          phone?: string;
+          created_at?: string;
+        };
+        Relationships: [];
       };
       notifications: {
         Row: {
@@ -569,8 +670,6 @@ export type Database = {
           caution_returned: boolean;
           picked_up: boolean;
           returned: boolean;
-          returned_at: string | null;
-          returned_by: string | null;
           status: string;
           notes: string | null;
           created_by: string | null;
@@ -579,6 +678,8 @@ export type Database = {
           client_op_id: string | null;
           version: number;
           has_rental: boolean;
+          returned_by: string | null;
+          returned_at: string | null;
         };
         Insert: {
           order_no?: string;
@@ -596,8 +697,6 @@ export type Database = {
           caution_returned?: boolean;
           picked_up?: boolean;
           returned?: boolean;
-          returned_at?: string | null;
-          returned_by?: string | null;
           status?: string;
           notes?: string | null;
           created_by?: string | null;
@@ -606,6 +705,8 @@ export type Database = {
           client_op_id?: string | null;
           version?: number;
           has_rental?: boolean;
+          returned_by?: string | null;
+          returned_at?: string | null;
         };
         Update: {
           order_no?: string;
@@ -623,8 +724,6 @@ export type Database = {
           caution_returned?: boolean;
           picked_up?: boolean;
           returned?: boolean;
-          returned_at?: string | null;
-          returned_by?: string | null;
           status?: string;
           notes?: string | null;
           created_by?: string | null;
@@ -633,6 +732,8 @@ export type Database = {
           client_op_id?: string | null;
           version?: number;
           has_rental?: boolean;
+          returned_by?: string | null;
+          returned_at?: string | null;
         };
         Relationships: [
           {
@@ -910,6 +1011,14 @@ export type Database = {
         };
         Returns: number;
       };
+      claim_event_batch: {
+        Args: {
+          p_campaign: string;
+          p_limit: number;
+          p_daily_cap: number;
+        };
+        Returns: { message_id: string; phone: string; body: string }[];
+      };
       create_order: {
         Args: {
           p_customer_name: string;
@@ -951,6 +1060,16 @@ export type Database = {
         };
         Returns: Json;
       };
+      delete_event_campaigns: {
+        Args: {
+          p_ids: string[];
+        };
+        Returns: number;
+      };
+      event_recipients: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
       list_alterations: {
         Args: {
           p_status?: string;
@@ -989,6 +1108,19 @@ export type Database = {
         };
         Returns: { days: number; absences: number; amount: number }[];
       };
+      record_event_sends: {
+        Args: {
+          p_campaign: string;
+          p_results: Json;
+        };
+        Returns: undefined;
+      };
+      retry_event_failures: {
+        Args: {
+          p_campaign: string;
+        };
+        Returns: number;
+      };
       save_ensemble: {
         Args: {
           p_id?: number;
@@ -998,6 +1130,20 @@ export type Database = {
           p_unit_ids?: number[];
         };
         Returns: number;
+      };
+      set_event_campaign_paused: {
+        Args: {
+          p_campaign: string;
+          p_paused: boolean;
+        };
+        Returns: undefined;
+      };
+      set_message_opt_out: {
+        Args: {
+          p_phone: string;
+          p_out: boolean;
+        };
+        Returns: undefined;
       };
       set_order_cancelled: {
         Args: {
@@ -1019,6 +1165,15 @@ export type Database = {
           p_cost?: number;
         };
         Returns: number;
+      };
+      start_event_campaign: {
+        Args: {
+          p_id: string;
+          p_title: string;
+          p_body: string;
+          p_phones: string[];
+        };
+        Returns: string;
       };
       undo_altered: {
         Args: {

@@ -24,6 +24,12 @@ export function normalizePhone(raw: string): string {
   return international ? `0${international[1]}` : compact;
 }
 
+/** Indicatif sans « + » : « 0551 23 45 67 » → « 213551234567 ». */
+export function internationalPhone(phone: string): string {
+  const normalized = normalizePhone(phone).replace(/^\+|^00/, "");
+  return normalized.startsWith("0") ? `213${normalized.slice(1)}` : normalized;
+}
+
 /**
  * Mobile algérien : 05 (Ooredoo), 06 (Mobilis), 07 (Djezzy), puis 8 chiffres.
  *

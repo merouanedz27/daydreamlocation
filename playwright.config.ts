@@ -41,6 +41,12 @@ export default defineConfig({
     // global-setup ouvre chaque page une fois d'avance (compilation à froid).
     command: `npx next dev --port ${PORT}`,
     url: `http://localhost:${PORT}/fr/login`,
+    // Jamais un vrai SMS : le canal factice, quoi que contienne `.env.local`.
+    env: {
+      MESSAGE_PROVIDER: "fake",
+      SMS_DAILY_CAP: "100000",
+      SMS_GATE_WEBHOOK_SECRET: "e2e-secret",
+    },
     // Jamais un serveur déjà lancé : il pourrait tourner sur la config de prod.
     // `E2E_REUSE=1` : réutiliser un `next dev` déjà lancé SUR CE PROJET (jamais
     // un `next start`). Le garde-fou de global-setup vérifie quand même .env.local.

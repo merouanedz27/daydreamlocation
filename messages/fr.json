@@ -31,7 +31,8 @@
     "waitingShort": "En attente",
     "fraisShort": "Frais",
     "more": "Plus",
-    "alterations": "Retouches"
+    "alterations": "Retouches",
+    "events": "Messages"
   },
   "common": {
     "save": "Enregistrer",
@@ -1266,6 +1267,68 @@
       "status": "Statut",
       "purchaseDate": "Date d'achat",
       "createdBy": "Saisie par"
+    }
+  },
+  "events": {
+    "title": "Message d'événement",
+    "hint": "Une offre envoyée par SMS à vos clients.",
+    "history": "Messages envoyés ({count})",
+    "titleLabel": "Titre",
+    "titleHint": "Pour vous seulement, le client ne le voit pas.",
+    "body": "Message",
+    "insertName": "Insérer le nom",
+    "parts": "SMS par client : {count}",
+    "preview": "Aperçu",
+    "sampleName": "Client",
+    "recipients": "Destinataires : {count}",
+    "withoutPhone": "Clients sans mobile valide : {count}",
+    "lastEvent": "Dernier événement du client",
+    "from": "Du",
+    "to": "Au",
+    "everyone": "Tout le monde",
+    "allFound": "Tous les clients trouvés",
+    "clearDates": "Effacer les dates",
+    "noneFound": "Aucun client trouvé.",
+    "holdHint": "Maintenez un message appuyé pour le sélectionner.",
+    "selected": "Sélection : {count}",
+    "deleteOneTitle": "Supprimer « {title} » ?",
+    "deleteTitle": "Messages à supprimer : {count}. Continuer ?",
+    "deleteBody": "Ils quittent l'historique définitivement. Ce qui n'est pas encore parti est annulé ; les SMS déjà remis au téléphone ne se rattrapent pas.",
+    "deleted": "Supprimé",
+    "search": "Chercher un client",
+    "optOut": "Plus d'offres",
+    "optIn": "Réautoriser",
+    "moreRows": "{count} autres : utilisez la recherche.",
+    "testLabel": "Essayer sur mon numéro",
+    "test": "Essayer",
+    "testSent": "Message d'essai envoyé",
+    "send": "Envoyer à {count}",
+    "confirmTitle": "Envoyer « {title} » ?",
+    "confirmBody": "Clients : {count}. SMS à payer : {parts}. Un message parti ne se rattrape pas.",
+    "confirm": "Envoyer maintenant",
+    "keepOpen": "Gardez cet écran ouvert jusqu'à la fin. S'il se ferme, « Continuer » reprend.",
+    "pause": "Mettre en pause",
+    "continue": "Continuer",
+    "retry": "Renvoyer les échecs",
+    "refresh": "Actualiser",
+    "reuse": "Réutiliser ce message",
+    "failedList": "Échecs",
+    "capped": "Limite du jour atteinte. Revenez demain et touchez « Continuer ».",
+    "errorNotConfigured": "L'envoi n'est pas encore configuré : aucun message ne peut partir.",
+    "errorNoRecipients": "Aucun destinataire.",
+    "errorGateway": "Le téléphone d'envoi ne répond pas. Réessayez : personne ne recevra deux fois.",
+    "status": {
+      "pending": "En attente",
+      "queued": "Remis au téléphone",
+      "sent": "Envoyés",
+      "delivered": "Reçus",
+      "failed": "Échecs",
+      "cancelled": "Annulés"
+    },
+    "state": {
+      "sending": "En cours",
+      "paused": "En pause",
+      "done": "Terminé"
     }
   }
 }

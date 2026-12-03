@@ -11,6 +11,7 @@ import {
   LayoutGrid,
   WashingMachine,
   LogOut,
+  Megaphone,
   Receipt,
   Settings,
   TrendingUp,
@@ -102,6 +103,7 @@ export function AccountSheet({
     ...(showAdmin
       ? [
           { href: "/tableau-de-bord", icon: TrendingUp, label: t("nav.dashboard") },
+          { href: "/messages", icon: Megaphone, label: t("nav.events") },
           { href: "/equipe", icon: Users, label: t("nav.team") },
           { href: "/parametres", icon: Settings, label: t("nav.settings") },
         ]
