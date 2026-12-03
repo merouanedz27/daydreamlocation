@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ChevronLeft, RotateCcw, TriangleAlert } from "lucide-react";
 import { EventProgress } from "@/components/event-progress";
-import { EventStatusBadge } from "@/components/event-status-badge";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { requireOwner } from "@/lib/auth";
@@ -53,25 +52,20 @@ export default async function MessagePage({
       <h1 dir="auto" className="font-heading text-xl font-medium break-words">
         {campaign.title}
       </h1>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <EventStatusBadge status={campaign.status} counts={counts} />
-        <span className="text-muted-foreground text-sm">
-          {formatDate(campaign.created_at, locale as Locale)}
-        </span>
-      </div>
-      <p
-        dir="auto"
-        className="bg-brown-soft mt-4 rounded-lg p-3 text-sm break-words whitespace-pre-wrap"
-      >
-        {campaign.body}
-      </p>
-
       <EventProgress
         id={campaign.id}
         status={campaign.status}
         counts={counts}
         autoStart={envoi === "1"}
-      />
+        date={formatDate(campaign.created_at, locale as Locale)}
+      >
+        <p
+          dir="auto"
+          className="bg-brown-soft mt-4 rounded-lg p-3 text-sm break-words whitespace-pre-wrap"
+        >
+          {campaign.body}
+        </p>
+      </EventProgress>
 
       {failed.length > 0 && (
         <section className="mt-6">

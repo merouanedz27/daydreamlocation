@@ -149,7 +149,7 @@ test.describe("message d'événement — propriétaire", () => {
     await page.reload();
     await expect(page.locator('[data-state="delivered"]')).toHaveText("Reçu");
 
-    await page.getByRole("main").getByRole("link", { name: "Événements" }).first().click();
+    await page.locator('a[href="/fr/evenements"]:visible').first().click();
     await expect(page).toHaveURL(/\/fr\/evenements$/);
     await expect(
       page.locator(`[data-campaign="${id}"] [data-state="delivered"]`),
