@@ -1,3 +1,4 @@
+import type { EventCounts } from "@/lib/event-message";
 import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/database.types";
 
@@ -17,7 +18,8 @@ const RECIPIENT_STATUSES = [
   "failed",
   "cancelled",
 ] as const;
-export type EventCounts = Record<(typeof RECIPIENT_STATUSES)[number], number>;
+export type { EventCounts };
+export type EventCampaign = Tables<"event_campaigns"> & { counts: EventCounts };
 
 export async function getEventRecipients(): Promise<{
   recipients: EventRecipient[];
@@ -30,15 +32,45 @@ export async function getEventRecipients(): Promise<{
   return { recipients: result.recipients, withoutPhone: result.without_phone };
 }
 
-export async function getEventCampaigns(): Promise<Tables<"event_campaigns">[]> {
+/** Les comptes par statut viennent avec, en une seule requête. */
+export async function getEventCampaigns(): Promise<EventCampaign[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("event_campaigns")
-    .select("*")
+    .select(
+      `*,
+       pending:event_campaign_recipients(count),
+       sending:event_campaign_recipients(count),
+       queued:event_campaign_recipients(count),
+       sent:event_campaign_recipients(count),
+       delivered:event_campaign_recipients(count),
+       failed:event_campaign_recipients(count),
+       cancelled:event_campaign_recipients(count)`,
+    )
+    .eq("pending.status", "pending")
+    .eq("sending.status", "sending")
+    .eq("queued.status", "queued")
+    .eq("sent.status", "sent")
+    .eq("delivered.status", "delivered")
+    .eq("failed.status", "failed")
+    .eq("cancelled.status", "cancelled")
     .order("created_at", { ascending: false })
     .limit(200);
   if (error) throw error;
-  return data;
+  return data.map(
+    ({ pending, sending, queued, sent, delivered, failed, cancelled, ...campaign }) => ({
+      ...campaign,
+      counts: {
+        pending: pending[0]?.count ?? 0,
+        sending: sending[0]?.count ?? 0,
+        queued: queued[0]?.count ?? 0,
+        sent: sent[0]?.count ?? 0,
+        delivered: delivered[0]?.count ?? 0,
+        failed: failed[0]?.count ?? 0,
+        cancelled: cancelled[0]?.count ?? 0,
+      },
+    }),
+  );
 }
 
 /** Comptés par la base : une lecture de lignes plafonnerait à 1000. */

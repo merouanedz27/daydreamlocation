@@ -36,7 +36,7 @@ export const MATCH_OPTIONS = { ignoreVary: true } as const;
  */
 export function isCacheablePage(pathname: string): boolean {
   if (!/^\/(fr|ar)(\/|$)/.test(pathname)) return false;
-  return !/^\/(fr|ar)\/(imprimer|login|hors-ligne|messages)(\/|$)/.test(pathname);
+  return !/^\/(fr|ar)\/(imprimer|login|hors-ligne|messages|evenements)(\/|$)/.test(pathname);
 }
 
 /** La même réponse, datée — prête à entrer dans le cache. */

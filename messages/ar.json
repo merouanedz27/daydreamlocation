@@ -32,7 +32,7 @@
     "fraisShort": "المصاريف",
     "more": "المزيد",
     "alterations": "التعديلات",
-    "events": "رسائل"
+    "events": "المناسبات"
   },
   "common": {
     "save": "حفظ",
@@ -1270,9 +1270,9 @@
     }
   },
   "events": {
-    "title": "رسالة مناسبة",
+    "title": "المناسبات",
     "hint": "عرض يُرسل إلى زبائنك عبر رسالة قصيرة.",
-    "history": "الرسائل المرسلة ({count})",
+    "history": "المناسبات المرسلة ({count})",
     "titleLabel": "العنوان",
     "titleHint": "لك فقط، لا يراه الزبون.",
     "body": "الرسالة",
@@ -1285,11 +1285,10 @@
     "lastEvent": "آخر مناسبة للزبون",
     "from": "من",
     "to": "إلى",
-    "everyone": "الجميع",
     "allFound": "كل الزبائن الموجودين",
     "clearDates": "مسح التواريخ",
     "noneFound": "لا يوجد زبائن.",
-    "holdHint": "اضغط مطولا على رسالة لتحديدها.",
+    "holdHint": "اضغط مطولا على مناسبة لتحديدها.",
     "selected": "المحدد: {count}",
     "deleteOneTitle": "حذف « {title} »؟",
     "deleteTitle": "رسائل للحذف: {count}. متابعة؟",
@@ -1328,7 +1327,25 @@
     "state": {
       "sending": "جارٍ",
       "paused": "متوقف",
-      "done": "انتهى"
-    }
+      "failed": "فشل",
+      "partial": "أُرسلت، فشلت: {count}",
+      "queued": "سُلّمت للهاتف",
+      "delivered": "وصلت",
+      "sent": "أُرسلت",
+      "cancelled": "ملغاة"
+    },
+    "searchFirst": "ابحث عن زبون أو اختر فترة.",
+    "selectAll": "تحديد الكل ({count})",
+    "unselectAll": "إلغاء تحديد الكل",
+    "moreSelected": "+ {count} آخرون",
+    "removeRecipient": "إزالة {name}",
+    "clearSearch": "مسح البحث",
+    "selectedClients": "الزبائن: {count}",
+    "smsTotal": "الرسائل: {parts}",
+    "testSection": "تجربة",
+    "composeSection": "الرسالة",
+    "showAll": "عرض الكل ({count})",
+    "progress": "الرسائل المعالجة",
+    "failedCount": "فشلت: {count}"
   }
 }

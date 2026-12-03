@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Pause, Play, RefreshCw } from "lucide-react";
+import { Ban, Check, CheckCheck, Clock, Pause, Play, RefreshCw, Smartphone, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useRouter } from "@/i18n/navigation";
@@ -12,7 +12,12 @@ import {
   retryEventFailures,
   setEventPaused,
 } from "@/lib/actions/event-messages";
-import type { EventCounts } from "@/lib/queries/event-messages";
+import type { EventCounts } from "@/lib/event-message";
+import { cn } from "@/lib/utils";
+
+/** Les accusés arrivent par le webhook : on relit, sans insister. */
+const RECEIPT_POLL_MS = 10_000;
+const RECEIPT_POLL_MAX_MS = 10 * 60_000;
 
 /**
  * Remet les messages au canal, lot après lot, tant que l'écran est ouvert.
@@ -81,6 +86,18 @@ export function EventProgress({
     [],
   );
 
+  // « Remis » devient « Envoyé » puis « Reçu » sans qu'on touche à rien.
+  const awaiting = !running && counts.queued > 0;
+  useEffect(() => {
+    if (!awaiting) return;
+    const until = Date.now() + RECEIPT_POLL_MAX_MS;
+    const timer = setInterval(() => {
+      if (Date.now() > until) clearInterval(timer);
+      else if (document.visibilityState === "visible") router.refresh();
+    }, RECEIPT_POLL_MS);
+    return () => clearInterval(timer);
+  }, [awaiting, router]);
+
   async function pause() {
     active.current = false;
     const result = await setEventPaused(id, true);
@@ -111,20 +128,52 @@ export function EventProgress({
   const shown = (running && live) || counts;
   const waiting = shown.pending + shown.sending;
   const rows = [
-    ["pending", waiting],
-    ["queued", shown.queued],
-    ["sent", shown.sent],
-    ["delivered", shown.delivered],
-    ["failed", shown.failed],
-    ["cancelled", shown.cancelled],
+    ["pending", waiting, Clock, "bg-gold-soft"],
+    ["queued", shown.queued, Smartphone, "bg-brown-soft"],
+    ["sent", shown.sent, Check, "bg-success-soft text-success"],
+    ["delivered", shown.delivered, CheckCheck, "bg-success text-success-foreground"],
+    ["failed", shown.failed, X, "bg-destructive text-destructive-foreground"],
+    ["cancelled", shown.cancelled, Ban, "bg-muted"],
   ] as const;
+  const total = rows.reduce((sum, [, value]) => sum + value, 0);
+  const handled = total - waiting;
 
   return (
     <section className="mt-5 space-y-4">
-      <dl className="border-border divide-y rounded-lg border" aria-live="polite">
-        {rows.map(([key, value]) => (
-          <div key={key} className="flex min-h-11 items-center justify-between px-3 py-2 text-sm">
-            <dt>{t(`events.status.${key}`)}</dt>
+      {total > 0 && (
+        <div>
+          <div className="mb-1 flex justify-between text-sm">
+            <span className="text-muted-foreground">{t("events.progress")}</span>
+            <bdi className="font-medium">
+              {handled} / {total}
+            </bdi>
+          </div>
+          <div
+            role="progressbar"
+            aria-label={t("events.progress")}
+            aria-valuemin={0}
+            aria-valuemax={total}
+            aria-valuenow={handled}
+            className="bg-muted h-2 overflow-hidden rounded-full"
+          >
+            <div className="bg-primary h-full" style={{ width: `${(handled / total) * 100}%` }} />
+          </div>
+        </div>
+      )}
+
+      <dl className="border-border divide-y overflow-hidden rounded-lg border" aria-live="polite">
+        {rows.map(([key, value, Icon, tint]) => (
+          <div
+            key={key}
+            className={cn(
+              "flex min-h-11 items-center justify-between px-3 py-2 text-sm",
+              value > 0 ? tint : "text-muted-foreground",
+            )}
+          >
+            <dt className="flex items-center gap-2">
+              <Icon className="size-4" aria-hidden />
+              {t(`events.status.${key}`)}
+            </dt>
             <dd className="font-medium" data-status={key}>
               {value}
             </dd>

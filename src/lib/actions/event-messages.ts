@@ -59,7 +59,7 @@ export async function startEventCampaign(input: {
       error: error.message === "no_recipients" ? "events.errorNoRecipients" : "errors.generic",
     };
   }
-  revalidatePath("/[locale]/messages", "page");
+  revalidatePath("/[locale]/evenements", "page");
   return { ok: true };
 }
 
@@ -149,7 +149,7 @@ export async function deleteEventCampaigns(ids: string[]): Promise<EventResult> 
   const supabase = await createClient();
   const { error } = await supabase.rpc("delete_event_campaigns", { p_ids: parsed.data });
   if (error) return { ok: false, error: "errors.generic" };
-  revalidatePath("/[locale]/messages", "page");
+  revalidatePath("/[locale]/evenements", "page");
   return { ok: true };
 }
 

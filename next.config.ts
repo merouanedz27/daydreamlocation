@@ -27,6 +27,16 @@ const nextConfig: NextConfig = {
     // voit donc tout de suite.
     staleTimes: { dynamic: 30, static: 180 },
   },
+  // Ancienne adresse (favoris, application installée). `/api/messages` ne bouge pas.
+  async redirects() {
+    return [
+      {
+        source: "/:locale(fr|ar)/messages/:path*",
+        destination: "/:locale/evenements/:path*",
+        permanent: false,
+      },
+    ];
+  },
   images: {
     // Photos du stock servies depuis Supabase Storage.
     remotePatterns: [

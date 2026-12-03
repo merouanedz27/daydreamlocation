@@ -124,6 +124,7 @@ src/app/[locale]/(app)/tableau-de-bord      CA / dépenses / bénéfice   (owner
 src/app/[locale]/(app)/depenses             (owner)
 src/app/[locale]/(app)/frais                ajout de frais par toute l'équipe ; chacun ne relit que les siens
 src/app/[locale]/(app)/retouches            pièces chez le tailleur, impression des étiquettes QR
+src/app/[locale]/(app)/evenements           offre par SMS aux clients choisis   (owner)
 src/app/[locale]/(atelier)/atelier          l'écran du TAILLEUR : sa liste + scan « taillée »
 src/app/[locale]/(print)/imprimer/retouches étiquettes QR, 10 par feuille 4 × 6
 

@@ -39,8 +39,6 @@ export default async function MessagesPage({
       <h1 className="font-heading text-xl font-medium">{t("title")}</h1>
       <p className="text-muted-foreground mt-1 text-sm">{t("hint")}</p>
 
-      <EventHistory campaigns={campaigns} />
-
       {/* `key` : « Réutiliser » repart d'un formulaire neuf. */}
       <EventMessageForm
         key={model?.id ?? "new"}
@@ -49,6 +47,8 @@ export default async function MessagesPage({
         configured={getMessageChannel() !== null}
         initial={{ title: model?.title ?? "", body: model?.body ?? "" }}
       />
+
+      <EventHistory campaigns={campaigns} />
     </div>
   );
 }

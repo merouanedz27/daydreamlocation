@@ -47,7 +47,7 @@ export async function AppFooter({
     ...(showOwnerLinks
       ? [
           { href: "/tableau-de-bord", label: t("nav.dashboard") },
-          { href: "/messages", label: t("nav.events") },
+          { href: "/evenements", label: t("nav.events") },
           { href: "/equipe", label: t("nav.team") },
           { href: "/parametres", label: t("nav.settings") },
         ]

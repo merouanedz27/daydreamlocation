@@ -4,8 +4,9 @@ import { useState } from "react";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Trash2, X } from "lucide-react";
+import { History, Trash2, X } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { EventStatusBadge } from "@/components/event-status-badge";
 import { SelectBox } from "@/components/select-box";
 import { Button } from "@/components/ui/button";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -13,10 +14,12 @@ import { deleteEventCampaigns } from "@/lib/actions/event-messages";
 import { formatDate } from "@/lib/format";
 import { useHold } from "@/lib/use-hold";
 import { cn } from "@/lib/utils";
-import type { Tables } from "@/lib/supabase/database.types";
+import type { EventCampaign } from "@/lib/queries/event-messages";
 import type { Locale } from "@/i18n/routing";
 
-type Campaign = Pick<Tables<"event_campaigns">, "id" | "title" | "status" | "created_at">;
+type Campaign = Pick<EventCampaign, "id" | "title" | "status" | "created_at" | "counts">;
+
+const RECENT = 5;
 
 /** Les messages envoyés. Appui long : sélection, puis suppression. */
 export function EventHistory({ campaigns }: { campaigns: Campaign[] }) {
@@ -26,10 +29,13 @@ export function EventHistory({ campaigns }: { campaigns: Campaign[] }) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
 
+  const [showAll, setShowAll] = useState(false);
+  const visible = showAll ? campaigns : campaigns.slice(0, RECENT);
+
   // La sélection ne garde que ce qui est encore affiché.
-  const chosen = campaigns.filter((c) => selected.has(c.id));
+  const chosen = visible.filter((c) => selected.has(c.id));
   const selecting = chosen.length > 0;
-  const allSelected = chosen.length === campaigns.length;
+  const allSelected = chosen.length === visible.length;
 
   function toggle(id: string) {
     setSelected((before) => {
@@ -45,10 +51,11 @@ export function EventHistory({ campaigns }: { campaigns: Campaign[] }) {
   if (campaigns.length === 0) return null;
 
   return (
-    <details className="border-border mt-4 rounded-lg border">
-      <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium">
+    <section className="border-border mt-6 overflow-hidden rounded-lg border">
+      <h2 className="flex min-h-12 items-center gap-2 px-3 text-base font-medium">
+        <History className="text-gold-strong size-4" aria-hidden />
         {t("events.history", { count: campaigns.length })}
-      </summary>
+      </h2>
 
       {selecting ? (
         <div
@@ -69,7 +76,7 @@ export function EventHistory({ campaigns }: { campaigns: Campaign[] }) {
             checked={allSelected}
             indeterminate={!allSelected}
             onChange={() =>
-              setSelected(allSelected ? new Set() : new Set(campaigns.map((c) => c.id)))
+              setSelected(allSelected ? new Set() : new Set(visible.map((c) => c.id)))
             }
             label={t("orders.selectAll")}
           />
@@ -91,7 +98,7 @@ export function EventHistory({ campaigns }: { campaigns: Campaign[] }) {
       )}
 
       <ul className="divide-y border-t">
-        {campaigns.map((c) => (
+        {visible.map((c) => (
           <li
             key={c.id}
             data-campaign={c.id}
@@ -109,17 +116,31 @@ export function EventHistory({ campaigns }: { campaigns: Campaign[] }) {
               />
             )}
             <Link
-              href={`/messages/${c.id}`}
-              className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2 text-sm"
+              href={`/evenements/${c.id}`}
+              className="hover:bg-muted active:bg-muted block min-h-11 min-w-0 flex-1 px-3 py-2.5 text-sm"
             >
-              <bdi className="min-w-0 truncate">{c.title}</bdi>
-              <span className="text-muted-foreground shrink-0 text-xs">
-                {formatDate(c.created_at, locale)} · {t(`events.state.${c.status}`)}
+              <bdi className="block truncate font-medium">{c.title}</bdi>
+              <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <EventStatusBadge status={c.status} counts={c.counts} />
+                <span className="text-muted-foreground text-xs">
+                  {formatDate(c.created_at, locale)}
+                </span>
               </span>
             </Link>
           </li>
         ))}
       </ul>
+
+      {visible.length < campaigns.length && (
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => setShowAll(true)}
+          className="h-12 w-full rounded-none border-t"
+        >
+          {t("events.showAll", { count: campaigns.length })}
+        </Button>
+      )}
 
       <ConfirmDialog
         open={confirming}
@@ -143,6 +164,6 @@ export function EventHistory({ campaigns }: { campaigns: Campaign[] }) {
           return result;
         }}
       />
-    </details>
+    </section>
   );
 }

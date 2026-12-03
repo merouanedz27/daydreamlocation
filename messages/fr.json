@@ -32,7 +32,7 @@
     "fraisShort": "Frais",
     "more": "Plus",
     "alterations": "Retouches",
-    "events": "Messages"
+    "events": "Événements"
   },
   "common": {
     "save": "Enregistrer",
@@ -1270,9 +1270,9 @@
     }
   },
   "events": {
-    "title": "Message d'événement",
+    "title": "Événements",
     "hint": "Une offre envoyée par SMS à vos clients.",
-    "history": "Messages envoyés ({count})",
+    "history": "Événements envoyés ({count})",
     "titleLabel": "Titre",
     "titleHint": "Pour vous seulement, le client ne le voit pas.",
     "body": "Message",
@@ -1285,11 +1285,10 @@
     "lastEvent": "Dernier événement du client",
     "from": "Du",
     "to": "Au",
-    "everyone": "Tout le monde",
     "allFound": "Tous les clients trouvés",
     "clearDates": "Effacer les dates",
     "noneFound": "Aucun client trouvé.",
-    "holdHint": "Maintenez un message appuyé pour le sélectionner.",
+    "holdHint": "Maintenez un événement appuyé pour le sélectionner.",
     "selected": "Sélection : {count}",
     "deleteOneTitle": "Supprimer « {title} » ?",
     "deleteTitle": "Messages à supprimer : {count}. Continuer ?",
@@ -1328,7 +1327,25 @@
     "state": {
       "sending": "En cours",
       "paused": "En pause",
-      "done": "Terminé"
-    }
+      "failed": "Échec",
+      "partial": "Envoyé, échecs : {count}",
+      "queued": "Remis au téléphone",
+      "delivered": "Reçu",
+      "sent": "Envoyé",
+      "cancelled": "Annulé"
+    },
+    "searchFirst": "Cherchez un client ou choisissez une période.",
+    "selectAll": "Tout sélectionner ({count})",
+    "unselectAll": "Tout décocher",
+    "moreSelected": "+ {count} autres",
+    "removeRecipient": "Retirer {name}",
+    "clearSearch": "Effacer la recherche",
+    "selectedClients": "Clients : {count}",
+    "smsTotal": "SMS : {parts}",
+    "testSection": "Essai",
+    "composeSection": "Message",
+    "showAll": "Tout afficher ({count})",
+    "progress": "Messages traités",
+    "failedCount": "Échecs : {count}"
   }
 }

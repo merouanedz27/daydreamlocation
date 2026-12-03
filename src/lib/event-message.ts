@@ -25,3 +25,33 @@ export function smsParts(text: string): number {
   }
   return length <= 160 ? 1 : Math.ceil(length / 153);
 }
+
+export type EventCounts = Record<
+  "pending" | "sending" | "queued" | "sent" | "delivered" | "failed" | "cancelled",
+  number
+>;
+
+export type EventState =
+  | "paused"
+  | "sending"
+  | "cancelled"
+  | "failed"
+  | "queued"
+  | "partial"
+  | "delivered"
+  | "sent";
+
+/**
+ * Ce qu'il est VRAIMENT advenu d'un envoi. `done` en base veut seulement dire
+ * « tout est remis au téléphone » : « Envoyé » attend les accusés.
+ */
+export function eventState(status: string, counts: EventCounts): EventState {
+  if (status === "paused") return "paused";
+  if (status === "sending") return "sending";
+  const gone = counts.queued + counts.sent + counts.delivered;
+  if (gone + counts.failed === 0) return "cancelled";
+  if (gone === 0) return "failed";
+  if (counts.queued > 0) return "queued";
+  if (counts.failed > 0) return "partial";
+  return counts.sent === 0 ? "delivered" : "sent";
+}

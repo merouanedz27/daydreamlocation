@@ -18,7 +18,7 @@ export const STATIC_ROUTES = [
   "/fr/retouches/taillees",
   "/fr/frais",
   "/fr/pointage",
-  "/fr/messages",
+  "/fr/evenements",
   "/fr/equipe",
   "/fr/parametres",
   "/fr/mot-de-passe",
