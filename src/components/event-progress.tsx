@@ -21,6 +21,15 @@ const RECEIPT_POLL_MS = 10_000;
 const RECEIPT_POLL_MAX_MS = 10 * 60_000;
 
 /**
+ * Un lot coupé garde ses messages 5 minutes (`claim_event_batch`) : on
+ * retente seul toutes les 20 s, un peu au-delà, plutôt que d'abandonner.
+ */
+const HELD_RETRY_MS = 20_000;
+const HELD_RETRY_MAX = 20;
+
+type Notice = { key: string; values?: Record<string, number> };
+
+/**
  * Remet les messages au canal, lot après lot, tant que l'écran est ouvert.
  * Le fermer ne perd rien : « Continuer » reprend où la base en était.
  */
@@ -45,7 +54,7 @@ export function EventProgress({
   const [live, setLive] = useState<EventCounts | null>(null);
   const [liveStatus, setLiveStatus] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [refreshing, startRefresh] = useTransition();
   const active = useRef(false);
 
@@ -67,21 +76,35 @@ export function EventProgress({
     setRunning(true);
     setLiveStatus("sending");
     setNotice(null);
+    let held = 0;
     try {
       while (active.current) {
         const result = await dispatchEventBatch(id);
         if (!result.ok) {
-          setNotice(result.error);
+          setNotice({ key: result.error });
           break;
         }
         setLive(result.counts);
         if (result.state === "done" || result.state === "paused") setLiveStatus(result.state);
-        if (result.state === "capped") setNotice("events.capped");
-        if (result.state === "gateway") setNotice("events.errorGateway");
+        if (result.state === "capped") {
+          setNotice({ key: "events.capped", values: { used: result.used, cap: result.cap } });
+        }
+        if (result.state === "gateway") setNotice({ key: "events.errorGateway" });
+        if (result.state === "waiting") {
+          if (++held > HELD_RETRY_MAX) {
+            setNotice({ key: "events.heldStuck" });
+            break;
+          }
+          setNotice({ key: "events.held" });
+          await new Promise((resolve) => setTimeout(resolve, HELD_RETRY_MS));
+          continue;
+        }
         if (result.state !== "more") break;
+        held = 0;
+        setNotice(null);
       }
     } catch {
-      setNotice("errors.generic");
+      setNotice({ key: "errors.generic" });
     }
     active.current = false;
     setRunning(false);
@@ -216,7 +239,7 @@ export function EventProgress({
 
         {notice && (
           <p role="status" className="bg-warning-soft text-warning rounded-lg p-3 text-sm">
-            {t(notice)}
+            {t(notice.key, notice.values)}
           </p>
         )}
 

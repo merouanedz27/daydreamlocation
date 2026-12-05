@@ -18,11 +18,29 @@ import {
 export type EventResult = { ok: true } | { ok: false; error: string; field?: string };
 
 export type DispatchResult =
-  | { ok: true; state: "more" | "done" | "paused" | "capped" | "gateway"; counts: EventCounts }
+  | {
+      ok: true;
+      /**
+       * `waiting` : rien à prendre POUR L'INSTANT — des messages d'un lot coupé
+       * restent « sending » 5 minutes avant de repartir. Pas la limite du jour.
+       */
+      state: "more" | "done" | "paused" | "waiting" | "gateway";
+      counts: EventCounts;
+    }
+  | { ok: true; state: "capped"; counts: EventCounts; used: number; cap: number }
   | { ok: false; error: string };
 
 const BATCH = 20;
 const PARALLEL = 5;
+
+/** Minuit à Alger (UTC+1, sans heure d'été) — le même jour que `claim_event_batch`. */
+function algiersMidnight(now = new Date()): Date {
+  const hour = 60 * 60 * 1000;
+  const local = new Date(now.getTime() + hour);
+  return new Date(
+    Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - hour,
+  );
+}
 
 function invalid(issue: { message: string; path: PropertyKey[] }): EventResult {
   return { ok: false, error: issue.message, field: String(issue.path[0] ?? "") };
@@ -106,18 +124,24 @@ export async function dispatchEventBatch(campaignId: string): Promise<DispatchRe
     getEventCounts(id.data),
     supabase.from("event_campaigns").select("status").eq("id", id.data).maybeSingle(),
   ]);
-  const state =
-    // Absent : supprimé entre-temps, il n'y a plus rien à envoyer.
-    !campaign || campaign.status === "done"
-      ? "done"
-      : campaign.status === "paused"
-        ? "paused"
-        : results.some((r) => r.outcome.kind === "retryable")
-          ? "gateway"
-          : batch.length === 0
-            ? "capped"
-            : "more";
-  return { ok: true, state, counts };
+  if (!campaign || campaign.status === "done") return { ok: true, state: "done", counts };
+  if (campaign.status === "paused") return { ok: true, state: "paused", counts };
+  if (results.some((r) => r.outcome.kind === "retryable")) {
+    return { ok: true, state: "gateway", counts };
+  }
+  if (batch.length > 0) return { ok: true, state: "more", counts };
+
+  // Lot vide alors que l'envoi n'est pas fini : la limite du jour, OU des
+  // messages encore réservés par un lot interrompu. Seule la base le dit.
+  const cap = dailyCap();
+  const { count: used, error: usedError } = await supabase
+    .from("event_campaign_recipients")
+    .select("id", { count: "exact", head: true })
+    .gte("claimed_at", algiersMidnight().toISOString());
+  if (usedError) return { ok: false, error: "errors.generic" };
+  return counts.pending > 0 && (used ?? 0) >= cap
+    ? { ok: true, state: "capped", counts, used: used ?? 0, cap }
+    : { ok: true, state: "waiting", counts };
 }
 
 export async function setEventPaused(campaignId: string, paused: boolean): Promise<EventResult> {
