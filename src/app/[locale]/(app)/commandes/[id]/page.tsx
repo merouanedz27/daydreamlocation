@@ -277,7 +277,7 @@ export default async function OrderPage({
       )}
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3 lg:items-start">
-        <div className="space-y-4 lg:col-span-2">
+        <div className="min-w-0 space-y-4 lg:col-span-2">
           <Card>
             <CardHeader>
               <CardTitle>{t("orders.rentalWindow")}</CardTitle>
@@ -289,7 +289,11 @@ export default async function OrderPage({
                   Le trait d'AVANCEMENT, lui, part d'un bord : il est donc posé
                   en `start-` et grandit vers la fin — il se retourne tout seul
                   en arabe. */}
-              <ol className="relative grid grid-cols-3 gap-1">
+              {/* `minmax(0, 1fr)` : les colonnes peuvent rétrécir. En `grid-cols-3`
+                  (minimum = contenu), les trois dates imposaient leur largeur
+                  et, sous ~330 px (zoom, grand texte de l'iPhone), toute la
+                  fiche débordait : la page glissait de côté avec ses barres. */}
+              <ol className="relative grid grid-cols-[repeat(3,minmax(0,1fr))] gap-1">
                 <span
                   className="bg-border absolute inset-x-[16.666%] top-2.75 h-px"
                   aria-hidden
@@ -334,7 +338,7 @@ export default async function OrderPage({
                       <span className="text-muted-foreground text-xs">{step.label}</span>
                       <span
                         className={cn(
-                          "tabular text-sm",
+                          "tabular text-xs min-[360px]:text-sm",
                           step.key === "event" && "font-medium",
                         )}
                       >

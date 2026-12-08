@@ -2283,12 +2283,15 @@ export function OrderQuickForm({
             </Button>
           </div>
         ) : (
-          <div className="grid grid-cols-[1fr_auto_auto] gap-2">
+          // Sous 360 px (zoom, grand texte de l'iPhone), les trois boutons ne
+          // tiennent pas sur une ligne : « Enregistrer » prend toute la
+          // largeur, les deux autres se partagent la ligne du dessous.
+          <div className="grid grid-cols-2 gap-2 min-[360px]:grid-cols-[minmax(0,1fr)_auto_auto]">
             <Button
               type="submit"
               value="save"
               disabled={isPending}
-              className="h-12 text-base"
+              className="col-span-2 h-12 text-base min-[360px]:col-span-1"
             >
               {isPending && <Spinner />}
               {t("orders.quick.save")}

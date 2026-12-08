@@ -44,7 +44,10 @@ export default async function AppLayout({
   ]);
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    // `overflow-x-clip` (et non `hidden`) : rien ne peut élargir la page au-delà
+    // de l'écran — sinon l'iPhone la fait glisser de côté, barres comprises —
+    // sans créer de zone de défilement qui casserait les barres `sticky`.
+    <div className="flex min-h-dvh flex-col overflow-x-clip">
       <AppHeader
         fullName={profile.full_name}
         roleLabel={t(

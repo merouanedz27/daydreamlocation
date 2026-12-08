@@ -138,7 +138,7 @@ export function AppHeader({
        (Ce n'est pas du « glassmorphism » : pas de halo, pas d'ombre, le filet
        de bordure fait toujours la séparation. Voir `daydream-ui`.) */
     <header className="border-nav-border bg-nav supports-[backdrop-filter]:bg-nav/92 text-nav-foreground sticky top-0 z-40 border-b backdrop-blur-md">
-      <div className="relative mx-auto flex h-14 max-w-5xl items-center gap-3 px-4">
+      <div className="relative mx-auto flex h-14 max-w-5xl items-center gap-2 px-4 min-[360px]:gap-3">
         {/* LE LOGO DE LA BOUTIQUE — la veste et « DAYDREAM · LOCATION »,
             le même que sur le bon imprimé. Sa version BLANCHE, lisible sur le
             brun de la barre (`scripts/gen-icons.py`).
@@ -151,7 +151,7 @@ export function AppHeader({
             alt={t("app.name")}
             priority
             sizes="165px"
-            className="h-7 w-auto sm:h-8"
+            className="h-6 w-auto min-[360px]:h-7 sm:h-8"
           />
         </Link>
 
@@ -196,7 +196,7 @@ export function AppHeader({
         {/* Remontée à chaque page : elle repart du `?q=` de la nouvelle URL. */}
         <HeaderSearch key={pathname} />
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 min-[360px]:gap-2">
           {/* Le commutateur sert aussi la page de connexion, sur fond
               blanc : ses couleurs de barre lui sont passées d'ici. */}
           <LocaleSwitcher className="border-nav-border bg-nav-foreground/10 text-nav-foreground hover:bg-nav-foreground/20" />
