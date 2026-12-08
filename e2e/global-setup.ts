@@ -6,7 +6,8 @@ import { STATIC_ROUTES } from "./routes";
 
 /**
  * 0. Garde-fou : les tests écrivent dans la base — jamais ailleurs qu'en LOCAL.
- * 1. Base propre : migrations + seed + comptes de test (sauf E2E_NO_RESET=1).
+ * 1. Base propre : migrations + seed + comptes de test (sauf E2E_NO_RESET=1),
+ *    et toujours une file « En attente » vide.
  * 2. Une session par rôle, gardée dans e2e/.auth/ — les tests partent connectés.
  * 3. Chaque écran ouvert une fois : `next dev` compile au premier passage.
  */
@@ -22,6 +23,10 @@ export default async function globalSetup(config: FullConfig) {
   if (!process.env.E2E_NO_RESET) {
     execSync("npx supabase db reset --local", { stdio: "inherit" });
   }
+  // La file « En attente » est partagée en base : jamais de reste d'un run précédent.
+  execSync("node scripts/run-sql.mjs e2e/clear-parked.sql", { stdio: "inherit" });
+  // Du stock de VENTE (le seed n'en a pas) : le compteur de quantité.
+  execSync("node scripts/run-sql.mjs e2e/sale-stock.sql", { stdio: "inherit" });
 
   mkdirSync("e2e/.auth", { recursive: true });
   const baseURL = config.projects[0].use.baseURL!;

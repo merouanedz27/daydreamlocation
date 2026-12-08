@@ -156,6 +156,11 @@ supabase/migrations/
   `EXCLUDE` interdit de la vendre deux fois. Une commande sans aucune location (`has_rental = false`)
   n'a rien à rendre : « Allez Valid » coche aussi le retour.
 
+- **client en attente** (`parked_orders`) — une saisie mise de côté, partagée par toute l'équipe
+  (temps réel) : reprise sur n'importe quel téléphone par `delete … returning` (un seul gagne). Ce
+  n'est PAS une commande : rien n'est réservé en base ; ses pièces sont seulement grisées dans la
+  saisie. Sans réseau, elle reste dans le téléphone et part au retour du réseau
+  (`src/lib/parked-drafts.ts`).
 - **retouche** (`line_alterations`) — ajustement d'UNE pièce d'une commande — **le pantalon
   seulement** (la saisie n'offre la case que sur lui) — lu par le tailleur sur une étiquette QR
   collée au vêtement, et sur le même QR imprimé en bas du ticket du costume (bon, page 2). `a_faire` → `taillee` quand il la scanne (e-mail aux

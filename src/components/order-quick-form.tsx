@@ -787,10 +787,18 @@ export function OrderQuickForm({
    * Reprend un client en attente ; celui en cours, s'il y en a un, prend sa
    * place. `savedName` : la commande qu'on vient d'enregistrer, pour le dire.
    */
-  function resumeParked(id: string, savedName?: string) {
+  async function resumeParked(id: string, savedName?: string) {
+    const taken = await takeParked(id);
+    if (!taken.ok) {
+      if (savedName) toast.success(t("orders.quick.savedToast", { name: savedName }));
+      toast.error(
+        t(taken.error === "taken" ? "orders.parked.takenError" : "orders.parked.offlineError"),
+      );
+      return;
+    }
+    const next = taken.draft;
+    // Lu APRÈS la reprise : ce qu'on a tapé pendant l'attente n'est pas perdu.
     const current = store.get();
-    const next = takeParked(id);
-    if (!next) return;
     // Une saisie sans nom n'est pas perdue : sa puce dira « ? ».
     if (isDirty(current)) {
       park(current.customerName.trim() ? current : { ...current, customerName: "?" });
@@ -814,14 +822,17 @@ export function OrderQuickForm({
    * des commandes. Un seul client → la saisie le reprend aussitôt ; plusieurs →
    * la page « En attente », pour choisir lequel. Rend `false` si personne
    * n'attend.
+   *
+   * Seuls comptent les clients que CETTE personne a mis en attente : ceux
+   * d'un collègue restent à lui, on ne les lui prend pas en enregistrant.
    */
   function continueWithWaiting(savedName: string, fullNavigation = false): boolean {
-    const waiting = getParked();
+    const waiting = getParked().filter((p) => p.mine);
     if (waiting.length === 0) return false;
     reset(false);
     setShowDates(false);
     if (waiting.length === 1) {
-      resumeParked(waiting[0].id, savedName);
+      void resumeParked(waiting[0].id, savedName);
       return true;
     }
     toast.success(t("orders.quick.savedToast", { name: savedName }));
@@ -841,8 +852,11 @@ export function OrderQuickForm({
     if (edit || !localReady) return;
     const id = new URLSearchParams(window.location.search).get("attente");
     if (!id) return;
-    router.replace("/commandes/nouvelle");
-    queueMicrotask(() => resumeParked(id));
+    // `history.replaceState`, pas `router.replace` : une navigation
+    // interromprait la reprise en cours (Server Action), et le client serait
+    // effacé de la file sans revenir dans la saisie.
+    window.history.replaceState(null, "", `/${locale}/commandes/nouvelle`);
+    queueMicrotask(() => void resumeParked(id));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- une seule fois, une fois le brouillon du téléphone relu.
   }, [edit, localReady]);
 
@@ -1309,7 +1323,7 @@ export function OrderQuickForm({
     // ou choisissent leur page : ils veulent le résultat.
     // Des clients attendent : la saisie choisit elle-même où aller (voir
     // `continueWithWaiting`), l'action ne redirige donc pas vers la liste.
-    const redirects = !edit && !another && getParked().length === 0;
+    const redirects = !edit && !another && !getParked().some((p) => p.mine);
     if (!redirects) formData.set("return_id", "1");
     if (edit) formData.set("id", String(edit.orderId));
     formData.set("customer_name", draft.customerName);
@@ -1672,7 +1686,7 @@ export function OrderQuickForm({
       {!edit && (
         <ParkedDraftsBar
           parked={parked}
-          onResume={resumeParked}
+          onResume={(id) => void resumeParked(id)}
           onDiscard={setDiscarding}
         />
       )}

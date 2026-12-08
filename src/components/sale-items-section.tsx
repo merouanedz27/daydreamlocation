@@ -3,12 +3,13 @@
 import { useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { List, Package, ScanLine, X } from "lucide-react";
+import { List, Minus, Package, Plus, ScanLine, X } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ListPicker, type PickerOption } from "@/components/list-picker";
 import { QrScanSheet, type ScanOutcome } from "@/components/qr-scan-sheet";
 import { resolveUnitPrice } from "@/lib/order-draft";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatNumber } from "@/lib/format";
 import type { PickerModel } from "@/lib/queries/orders";
 import type { Locale } from "@/i18n/routing";
 
@@ -93,9 +94,19 @@ export function useSaleCatalog(
   return { saleUnits, byRef, blockReason, soldElsewhere };
 }
 
+/** Un même modèle dans une même taille : les pièces qui se vendent au compteur. */
+const groupKeyOf = (model: PickerModel, unit: PickerModel["units"][number]) =>
+  `${model.id}|${unit.size ?? ""}`;
+
 /**
- * Les boutons Scanner / Liste, puis les articles choisis. Contrôlé : la
- * liste des articles (`unitIds`) vit dans le brouillon du formulaire parent.
+ * Les boutons Scanner / Liste, puis les articles choisis — groupés par modèle
+ * et taille, avec un COMPTEUR (demande du client : vendre six paires de
+ * chaussettes sans rouvrir la liste six fois). Contrôlé : la liste des
+ * articles (`unitIds`) vit dans le brouillon du formulaire parent.
+ *
+ * Le compteur ne change rien à la garantie : « + » ajoute la PIÈCE suivante
+ * libre du même modèle et de la même taille, chacune reste une ligne de vente
+ * bloquée par la contrainte `EXCLUDE`.
  */
 export function SaleItemsSection({
   catalog,
@@ -122,6 +133,58 @@ export function SaleItemsSection({
   const [scanOpen, setScanOpen] = useState(false);
   const [picker, setPicker] = useState<{ n: number; open: boolean } | null>(null);
 
+  /** Groupe → ses pièces encore en boutique, dans l'ordre des références. */
+  const stockByGroup = useMemo(() => {
+    const map = new Map<string, number[]>();
+    const sorted = [...saleUnits.entries()]
+      .filter(([id]) => !soldElsewhere(id))
+      .sort(([, a], [, b]) =>
+        a.unit.ref_code.localeCompare(b.unit.ref_code, undefined, { numeric: true }),
+      );
+    for (const [id, { model, unit }] of sorted) {
+      const key = groupKeyOf(model, unit);
+      map.set(key, [...(map.get(key) ?? []), id]);
+    }
+    return map;
+    // `soldElsewhere` ne dépend que du catalogue.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saleUnits]);
+
+  const groupOf = (id: number): string => {
+    const found = saleUnits.get(id);
+    return found ? groupKeyOf(found.model, found.unit) : `u:${id}`;
+  };
+
+  /** Les pièces du groupe qu'on peut encore ajouter. */
+  const freeIn = (key: string, taken: number[] = unitIds) =>
+    (stockByGroup.get(key) ?? []).filter((id) => !taken.includes(id) && !blockReason(id));
+
+  /** Les articles choisis, groupés, dans l'ordre où ils ont été ajoutés. */
+  const groups: { key: string; ids: number[] }[] = [];
+  for (const id of unitIds) {
+    const key = groupOf(id);
+    const group = groups.find((g) => g.key === key);
+    if (group) group.ids.push(id);
+    else groups.push({ key, ids: [id] });
+  }
+
+  /** Le compteur d'un groupe passe à `wanted` : ajoute ou retire des pièces. */
+  function setQuantity(key: string, ids: number[], wanted: number) {
+    const target = Math.max(0, Math.min(999, Math.floor(wanted)));
+    if (target < ids.length) {
+      // Les dernières ajoutées partent d'abord.
+      for (const id of ids.slice(target).reverse()) onRemove(id);
+      return;
+    }
+    const free = freeIn(key);
+    const adding = free.slice(0, target - ids.length);
+    for (const id of adding) onAdd(id);
+    if (adding.length < target - ids.length) {
+      const n = ids.length + adding.length;
+      toast(t("orders.sale.onlyAvailable", { count: n, n: formatNumber(n, locale) }));
+    }
+  }
+
   /** Un QR lu (ou une référence tapée) → l'article s'ajoute, ou on dit pourquoi pas. */
   function onScan(ref: string): ScanOutcome {
     const hit = byRef.get(refKey(ref));
@@ -147,26 +210,31 @@ export function SaleItemsSection({
     };
   }
 
+  // Un modèle dans une taille = UNE ligne de la liste, avec ce qu'il en reste.
   const pickerOptions: PickerOption[] = picker
-    ? [...saleUnits.entries()]
-        .filter(([id]) => !soldElsewhere(id))
-        .map(([id, { model, name, unit, price }]) => {
-          const reason = blockReason(id);
+    ? [...stockByGroup.entries()]
+        .map(([key, ids]) => {
+          const first = saleUnits.get(ids[0])!;
+          const { model, name, unit, price } = first;
+          const free = freeIn(key);
+          const blocked = ids.find((id) => !unitIds.includes(id) && blockReason(id));
+          const reason = free.length === 0 && blocked ? blockReason(blocked) : null;
           return {
             option: {
-              key: String(id),
+              key,
               label: name,
-              search: `${name} ${unit.ref_code}`,
+              search: `${name} ${ids.map((id) => saleUnits.get(id)!.unit.ref_code).join(" ")}`,
               secondary: (
                 <>
-                  <bdi>{unit.ref_code}</bdi>
-                  {unit.size && ` · ${t("stock.size")} ${unit.size}`}
+                  {unit.size ? `${t("stock.size")} ${unit.size}` : <bdi>{unit.ref_code}</bdi>}
+                  {free.length > 0 &&
+                    ` · ${t("orders.sale.available", { count: free.length, n: formatNumber(free.length, locale) })}`}
                   {reason && <span className="text-warning-foreground"> · {reason}</span>}
                 </>
               ),
               trailing: <span className="tabular">{formatMoney(price, locale)}</span>,
               photo: model.photo_path,
-              disabled: Boolean(reason) || unitIds.includes(id),
+              disabled: free.length === 0,
               featured: true,
             } satisfies PickerOption,
             name,
@@ -209,37 +277,68 @@ export function SaleItemsSection({
         <p className="text-muted-foreground mt-4 text-sm">{t("orders.sale.empty")}</p>
       ) : (
         <ul className="divide-border border-border bg-background mt-4 divide-y rounded-lg border">
-          {unitIds.map((id) => {
-            const found = saleUnits.get(id);
-            const kept = found ? null : fallback?.(id);
+          {groups.map(({ key, ids }) => {
+            const found = saleUnits.get(ids[0]);
+            const kept = found ? null : fallback?.(ids[0]);
             const name = found?.name ?? kept?.name ?? "—";
             const ref = found?.unit.ref_code ?? kept?.ref ?? null;
             const size = found?.unit.size ?? kept?.size ?? null;
-            const reason = blockReason(id);
+            const reasonId = ids.find((id) => blockReason(id));
+            const reason = reasonId ? blockReason(reasonId) : null;
+            const total = ids.reduce((sum, id) => sum + (saleUnits.get(id)?.price ?? 0), 0);
+            const canAdd = Boolean(found) && freeIn(key).length > 0;
+            const qty = ids.length;
             return (
-              <li key={id} className="flex items-center gap-3 py-2 ps-3 pe-1">
+              <li key={key} className="flex items-center gap-2 py-2 ps-3 pe-1">
                 <Package className="text-gold-strong size-5 shrink-0" aria-hidden />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{name}</p>
                   <p className="text-muted-foreground text-xs">
-                    {ref && <bdi>{ref}</bdi>}
-                    {size && ` · ${t("stock.size")} ${size}`}
+                    {qty === 1 && ref ? <bdi>{ref}</bdi> : null}
+                    {size && `${qty === 1 && ref ? " · " : ""}${t("stock.size")} ${size}`}
+                    {found && (
+                      <>
+                        {(qty === 1 && ref) || size ? " · " : ""}
+                        <span className="tabular text-foreground">{formatMoney(total, locale)}</span>
+                      </>
+                    )}
                     {reason && <span className="text-destructive font-medium"> · {reason}</span>}
                   </p>
                 </div>
-                {found && (
-                  <span className="tabular text-sm">{formatMoney(found.price, locale)}</span>
-                )}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => onRemove(id)}
-                  className="text-muted-foreground hover:text-destructive size-11"
-                >
-                  <X className="size-4" aria-hidden />
-                  <span className="sr-only">{t("orders.removeLine")}</span>
-                </Button>
+                <div className="flex shrink-0 items-center">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setQuantity(key, ids, qty - 1)}
+                    className="text-muted-foreground hover:text-destructive size-11"
+                  >
+                    {qty === 1 ? (
+                      <X className="size-4" aria-hidden />
+                    ) : (
+                      <Minus className="size-4" aria-hidden />
+                    )}
+                    <span className="sr-only">
+                      {qty === 1 ? t("orders.removeLine") : t("orders.sale.decrease", { name })}
+                    </span>
+                  </Button>
+                  <QuantityInput
+                    value={qty}
+                    label={t("orders.sale.quantity", { name })}
+                    onCommit={(n) => setQuantity(key, ids, n)}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    disabled={!canAdd}
+                    onClick={() => setQuantity(key, ids, qty + 1)}
+                    className="size-11"
+                  >
+                    <Plus className="size-4" aria-hidden />
+                    <span className="sr-only">{t("orders.sale.increase", { name })}</span>
+                  </Button>
+                </div>
               </li>
             );
           })}
@@ -263,7 +362,10 @@ export function SaleItemsSection({
           options={pickerOptions}
           selected={[]}
           onDone={(keys) => {
-            for (const key of keys) onAdd(Number(key));
+            for (const key of keys) {
+              const id = freeIn(key)[0];
+              if (id !== undefined) onAdd(id);
+            }
             setPicker({ ...picker, open: false });
           }}
           allowNew={false}
@@ -272,5 +374,49 @@ export function SaleItemsSection({
         />
       )}
     </>
+  );
+}
+
+/**
+ * Le nombre du compteur : un toucher ouvre le pavé numérique, on tape « 10 ».
+ * Appliqué en quittant le champ (ou sur « OK » du clavier).
+ */
+function QuantityInput({
+  value,
+  label,
+  onCommit,
+}: {
+  value: number;
+  label: string;
+  onCommit: (n: number) => void;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  const commit = () => {
+    if (text === null) return;
+    const n = Number(text);
+    setText(null);
+    if (text.trim() !== "" && Number.isFinite(n) && n !== value) onCommit(n);
+  };
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      pattern="[0-9]*"
+      aria-label={label}
+      value={text ?? String(value)}
+      onFocus={(e) => {
+        setText(String(value));
+        e.currentTarget.select();
+      }}
+      onChange={(e) => setText(e.target.value.replace(/[^0-9]/g, "").slice(0, 3))}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
+      }}
+      className="tabular border-input bg-background focus-visible:ring-ring h-11 w-11 rounded-md border text-center text-base font-medium focus-visible:ring-2 focus-visible:outline-none"
+    />
   );
 }

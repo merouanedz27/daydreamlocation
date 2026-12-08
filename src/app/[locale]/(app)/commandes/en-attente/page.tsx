@@ -17,8 +17,8 @@ export async function generateMetadata(props: {
  * basse. Après « Enregistrer », la saisie revient ici quand plusieurs clients
  * attendent encore.
  *
- * La liste vit dans le TÉLÉPHONE, pas en base : la page ne fait que poser le
- * cadre, le composant client la lit.
+ * La liste est partagée par toute l'équipe et suit le temps réel : la page ne
+ * fait que poser le cadre, le composant client la lit.
  */
 export default async function ParkedOrdersPage({
   params,

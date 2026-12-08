@@ -174,8 +174,13 @@ export function OrderSaleForm({
     });
   }
 
+  // Fonctionnel : le compteur retire plusieurs articles d'un coup.
   function removeUnit(id: number) {
-    update({ unitIds: draft.unitIds.filter((u) => u !== id) });
+    setDraft((d) => {
+      const next = { ...d, unitIds: d.unitIds.filter((u) => u !== id) };
+      saveDraft(next);
+      return next;
+    });
   }
 
   const customerOptions: SuggestOption[] = (() => {

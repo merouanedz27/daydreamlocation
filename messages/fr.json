@@ -247,7 +247,7 @@
     },
     "parked": {
       "pageTitle": "En attente",
-      "pageHint": "Clients mis de côté sur ce téléphone. Rien n'est encore enregistré.",
+      "pageHint": "Clients mis de côté par l'équipe, visibles sur tous les téléphones. Rien n'est encore enregistré.",
       "empty": "Aucun client en attente",
       "emptyHint": "Pendant une saisie, « En attente » met le client de côté pour en servir un autre.",
       "emptyCta": "Nouvelle commande",
@@ -265,10 +265,15 @@
       "heldBy": "en attente — {name}",
       "discard": "Retirer {name} de l'attente",
       "discardTitle": "Retirer {name} de l'attente ?",
-      "discardBody": "Sa saisie est effacée de ce téléphone. Rien n'avait été enregistré.",
+      "discardBody": "Sa saisie est effacée pour toute l'équipe. Rien n'avait été enregistré.",
       "discardConfirm": "Retirer",
       "needName": "Saisissez le nom du client pour le mettre en attente.",
-      "fabLabel": "Nouvelle commande — {count, plural, =1 {1 client en attente} other {{n} clients en attente}}"
+      "fabLabel": "Nouvelle commande — {count, plural, =1 {1 client en attente} other {{n} clients en attente}}",
+      "parkedAgoBy": "en attente depuis {time} · par {name}",
+      "parkedLocal": "en attente depuis {time} · sur ce téléphone, partagé dès le retour du réseau",
+      "by": "par {name}",
+      "takenError": "Ce client a déjà été repris par un collègue.",
+      "offlineError": "Pas de réseau : réessayez dans un instant."
     },
     "callNamed": "Appeler {name}",
     "printNamed": "Bon de location de {name}",
@@ -325,7 +330,12 @@
       "noCamera": "Aucune caméra disponible. Tapez la référence ci-dessous.",
       "typeRef": "Référence (ex. Gio-079-01)",
       "addRef": "Ajouter",
-      "done": "Terminé"
+      "done": "Terminé",
+      "available": "{count, plural, =1 {1 dispo} other {{n} dispo}}",
+      "onlyAvailable": "{count, plural, =0 {Plus aucun en stock} =1 {Seulement 1 disponible} other {Seulement {n} disponibles}}",
+      "quantity": "Quantité — {name}",
+      "increase": "Ajouter un {name}",
+      "decrease": "Retirer un {name}"
     },
     "unitLate": "Pas encore rentrée (n°{no})"
   },

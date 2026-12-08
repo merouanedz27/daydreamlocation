@@ -1,3 +1,4 @@
+import { stateFile } from "./accounts";
 import { as, expect, expectNotFrozen, test } from "./fixtures";
 import {
   PANTALON,
@@ -11,9 +12,10 @@ import {
 } from "./helpers";
 
 /**
- * Commandes EN ATTENTE : plusieurs clients servis en même temps sur un seul
- * téléphone. Le client A est mis de côté, B est enregistré, puis A reprend.
- * Rien ne part en base avant « Enregistrer ».
+ * Commandes EN ATTENTE : plusieurs clients servis en même temps. Le client A
+ * est mis de côté, B est enregistré, puis A reprend — sur ce téléphone ou sur
+ * celui d'un collègue (file partagée `parked_orders`). Aucune commande n'existe
+ * avant « Enregistrer ».
  */
 as("owner");
 
@@ -34,7 +36,7 @@ test("mettre un client en attente, servir le suivant, reprendre le premier", asy
   const chipA = page.getByRole("button", { name: "Reprendre E2E Attente A" });
   await expect(chipA).toBeVisible();
 
-  // Survit au rechargement : la saisie vit dans le téléphone.
+  // Survit au rechargement : la file est en base.
   await page.reload();
   await expect(chipA).toBeVisible();
 
@@ -96,6 +98,46 @@ test("plusieurs clients en attente : « Enregistrer » ouvre la page En attente"
   await expect(page).toHaveURL(/\/fr\/commandes\/nouvelle$/);
   await expect(page.getByRole("button", { name: "Reprendre E2E Attente E" })).toBeVisible();
   await expectNotFrozen(page);
+
+  // La file est partagée : E ne doit pas rester pour les tests suivants.
+  await page.getByRole("button", { name: "Retirer E2E Attente E de l'attente" }).click();
+  await drawer(page).getByRole("button", { name: "Retirer", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Reprendre E2E Attente E" })).toHaveCount(0);
+});
+
+test("un client mis en attente se reprend sur le téléphone d'un collègue", async ({
+  page,
+  browser,
+}) => {
+  // --- Le propriétaire met G en attente, avec une veste.
+  await openForm(page);
+  await fillCustomer(page, "E2E Attente G");
+  await pickEventDate(page, DAY + 2);
+  await pickStockSize(page, VESTE);
+  await pickFirstUnit(page, VESTE);
+  await page.getByRole("button", { name: /Mettre E2E Attente G en attente/ }).click();
+  const chipG = page.getByRole("button", { name: "Reprendre E2E Attente G" });
+  await expect(chipG).toBeVisible();
+
+  // --- Un employé, sur un AUTRE téléphone, le voit avec le nom de l'auteur.
+  const staff = await browser.newContext({ storageState: stateFile("staff") });
+  const other = await staff.newPage();
+  try {
+    await other.goto("/fr/commandes/en-attente");
+    const card = other.getByRole("link", { name: "Reprendre la commande de E2E Attente G" });
+    await expect(card).toBeVisible({ timeout: 30_000 });
+    await expect(card).toContainText("par Propriétaire (test)");
+    await expect(card).toContainText("1 pièce");
+
+    await card.click();
+    await expect(other.locator("#q-name")).toHaveValue("E2E Attente G", { timeout: 30_000 });
+    await expect(other.getByText(/Pièce du stock/).first()).toBeVisible();
+
+    // --- Repris : il disparaît du premier téléphone, sans recharger.
+    await expect(chipG).toHaveCount(0, { timeout: 15_000 });
+  } finally {
+    await staff.close();
+  }
 });
 
 test("retirer un client de l'attente", async ({ page }) => {

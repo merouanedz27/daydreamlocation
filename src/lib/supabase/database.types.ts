@@ -752,6 +752,44 @@ export type Database = {
           },
         ];
       };
+      parked_orders: {
+        Row: {
+          id: string;
+          draft: Json;
+          customer_name: string;
+          parked_by: string | null;
+          parked_by_name: string;
+          parked_at: string;
+          created_at: string;
+        };
+        Insert: {
+          id: string;
+          draft: Json;
+          customer_name: string;
+          parked_by?: string | null;
+          parked_by_name?: string;
+          parked_at?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          draft?: Json;
+          customer_name?: string;
+          parked_by?: string | null;
+          parked_by_name?: string;
+          parked_at?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "parked_orders_parked_by_fkey";
+            columns: ["parked_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       pay_resets: {
         Row: {
           id: number;

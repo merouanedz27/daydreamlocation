@@ -3,14 +3,16 @@
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { PauseCircle, X } from "lucide-react";
+import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { discard, filledCount, type ParkedDraft } from "@/lib/parked-drafts";
 import { formatDate, formatNumber } from "@/lib/format";
 import type { Locale } from "@/i18n/routing";
 
 /**
- * Les clients EN ATTENTE, en haut de la saisie : une puce par client, dans
- * l'ordre d'arrivée. Toucher une puce reprend le client ; la croix le retire.
+ * Les clients EN ATTENTE de toute l'équipe, en haut de la saisie : une puce
+ * par client, dans l'ordre d'arrivée. Toucher une puce reprend le client ; la
+ * croix le retire. Celui d'un collègue dit « par Amine ».
  *
  * Une seule rangée qui défile au pouce : la saisie en dessous ne bouge pas,
  * qu'il y ait un client en attente ou cinq.
@@ -50,6 +52,9 @@ export function ParkedDraftsBar({
                 <span className="text-muted-foreground whitespace-nowrap">
                   · {t("pieces", { count, n: formatNumber(count, locale) })}
                   {item.draft.eventDate && ` · ${formatDate(item.draft.eventDate, locale)}`}
+                  {!item.mine &&
+                    item.parkedByName &&
+                    ` · ${t("by", { name: item.parkedByName })}`}
                 </span>
               </button>
               <button
@@ -91,7 +96,7 @@ export function ParkedDiscardDialog({
       description={t("discardBody")}
       confirmLabel={t("discardConfirm")}
       onConfirm={async () => {
-        if (item) discard(item.id);
+        if (item && !(await discard(item.id))) toast.error(t("offlineError"));
       }}
     />
   );

@@ -12,11 +12,9 @@ import { formatDate, formatNumber, formatTime } from "@/lib/format";
 import type { Locale } from "@/i18n/routing";
 
 /**
- * Les clients EN ATTENTE de ce téléphone, une carte chacun, dans l'ordre
- * d'arrivée. Toucher la carte rouvre la saisie sur ce client.
- *
- * Rien ici ne vient de la base : la liste vit dans le téléphone
- * (`src/lib/parked-drafts.ts`) jusqu'à « Enregistrer ».
+ * Les clients EN ATTENTE de toute l'équipe, une carte chacun, dans l'ordre
+ * d'arrivée. Toucher la carte rouvre la saisie sur ce client, sur n'importe
+ * quel téléphone (`src/lib/parked-drafts.ts`, table `parked_orders`).
  */
 export function ParkedList() {
   const t = useTranslations("orders.parked");
@@ -76,7 +74,14 @@ export function ParkedList() {
                   )}
                   {item.parkedAt && (
                     <span className="text-muted-foreground mt-0.5 block text-xs">
-                      {t("parkedAgo", { time: formatTime(item.parkedAt, locale) })}
+                      {item.local
+                        ? t("parkedLocal", { time: formatTime(item.parkedAt, locale) })
+                        : item.mine || !item.parkedByName
+                          ? t("parkedAgo", { time: formatTime(item.parkedAt, locale) })
+                          : t("parkedAgoBy", {
+                              time: formatTime(item.parkedAt, locale),
+                              name: item.parkedByName,
+                            })}
                     </span>
                   )}
                 </span>
