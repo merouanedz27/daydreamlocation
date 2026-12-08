@@ -337,7 +337,8 @@
       "increase": "Ajouter un {name}",
       "decrease": "Retirer un {name}"
     },
-    "unitLate": "Pas encore rentrée (n°{no})"
+    "unitLate": "Pas encore rentrée (n°{no})",
+    "actionsMenu": "Autres actions sur la commande"
   },
   "stock": {
     "parts": {

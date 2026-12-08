@@ -27,6 +27,7 @@ import { OrderCancelZone, OrderRestoreButton } from "@/components/order-cancel";
 import { OrderChecks } from "@/components/order-checks";
 import { MessageButton } from "@/components/customer-message";
 import { OrderDeleteZone } from "@/components/order-delete";
+import { OrderActionsMenu } from "@/components/order-actions-menu";
 import { CautionToggle, OrderPaymentDrawer } from "@/components/order-payment";
 import { isOwner, requireProfile } from "@/lib/auth";
 import { countOrderExpenses, getOrder, type OrderDetailLine } from "@/lib/queries/orders";
@@ -182,16 +183,29 @@ export default async function OrderPage({
             à côté de « En retard » ne dit rien de plus, et deux pastilles se
             disputeraient la même largeur sur un écran de 390 px. Le mot porte
             l'information, jamais la seule couleur. */}
-        <Badge
-          className={cn("shrink-0", STATUS_BADGE_CLASS[orderTone(order, today)])}
-        >
-          {late
-            ? t("orders.lateBy", { count: formatNumber(daysLate, l) })
-            : !order.has_rental && order.status === "retournee"
-              ? // Vente seule remise au client : « Vendue », pas « Rendue ».
-                t("orders.saleDone")
-              : t(`orders.status.${STATUS_KEYS[order.status]}`)}
-        </Badge>
+        <div className="flex shrink-0 items-center gap-1">
+          <Badge
+            className={cn("shrink-0", STATUS_BADGE_CLASS[orderTone(order, today)])}
+          >
+            {late
+              ? t("orders.lateBy", { count: formatNumber(daysLate, l) })
+              : !order.has_rental && order.status === "retournee"
+                ? // Vente seule remise au client : « Vendue », pas « Rendue ».
+                  t("orders.saleDone")
+                : t(`orders.status.${STATUS_KEYS[order.status]}`)}
+          </Badge>
+          {/* Annuler / supprimer À PORTÉE, sans faire défiler jusqu'en bas :
+              sur l'iPhone du client, le bas de la fiche restait inaccessible. */}
+          <OrderActionsMenu
+            orderId={order.id}
+            orderNo={order.order_no}
+            customerName={order.customer_name}
+            unitCount={unitCount}
+            expenseCount={expenseCount}
+            canCancel={order.status !== "annulee"}
+            canDelete={owner}
+          />
+        </div>
       </div>
 
       {/* Le bon de location, à partager en PDF — vers l'imprimante

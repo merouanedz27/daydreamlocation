@@ -40,7 +40,6 @@ export function OrderCancelZone({
   unitCount: number;
 }) {
   const t = useTranslations();
-  const { locale } = useParams<{ locale: Locale }>();
   const [open, setOpen] = useState(false);
 
   return (
@@ -57,31 +56,61 @@ export function OrderCancelZone({
         {t("orders.cancelOrder")}
       </Button>
 
-      <ConfirmDialog
+      <OrderCancelDialog
         open={open}
         onOpenChange={setOpen}
-        icon={<Ban className="size-4" />}
-        title={t("orders.cancelConfirmTitle", { name: customerName })}
-        description={
-          unitCount > 0
-            ? t("orders.cancelConfirmBody", {
-                count: formatNumber(unitCount, locale),
-              })
-            : t("orders.cancelConfirmBodyNoUnit")
-        }
-        confirmLabel={t("orders.cancelOrder")}
-        // « Annuler » tout court serait ici la pire des étiquettes : elle
-        // dirait le contraire de ce qu'elle fait.
-        cancelLabel={t("orders.keepOrder")}
-        onConfirm={async () => {
-          const data = new FormData();
-          data.set("id", String(orderId));
-          data.set("locale", locale);
-          data.set("cancelled", "1");
-          return await setOrderCancelled(data);
-        }}
+        orderId={orderId}
+        customerName={customerName}
+        unitCount={unitCount}
       />
     </>
+  );
+}
+
+/**
+ * La confirmation d'annulation seule — ouverte par la zone du bas de la fiche
+ * ou par le menu ⋯ du haut (`OrderActionsMenu`).
+ */
+export function OrderCancelDialog({
+  open,
+  onOpenChange,
+  orderId,
+  customerName,
+  unitCount,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  orderId: number;
+  customerName: string;
+  unitCount: number;
+}) {
+  const t = useTranslations();
+  const { locale } = useParams<{ locale: Locale }>();
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      icon={<Ban className="size-4" />}
+      title={t("orders.cancelConfirmTitle", { name: customerName })}
+      description={
+        unitCount > 0
+          ? t("orders.cancelConfirmBody", {
+              count: formatNumber(unitCount, locale),
+            })
+          : t("orders.cancelConfirmBodyNoUnit")
+      }
+      confirmLabel={t("orders.cancelOrder")}
+      // « Annuler » tout court serait ici la pire des étiquettes : elle
+      // dirait le contraire de ce qu'elle fait.
+      cancelLabel={t("orders.keepOrder")}
+      onConfirm={async () => {
+        const data = new FormData();
+        data.set("id", String(orderId));
+        data.set("locale", locale);
+        data.set("cancelled", "1");
+        return await setOrderCancelled(data);
+      }}
+    />
   );
 }
 

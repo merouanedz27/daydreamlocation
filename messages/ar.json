@@ -337,7 +337,8 @@
       "increase": "إضافة واحد من {name}",
       "decrease": "إزالة واحد من {name}"
     },
-    "unitLate": "لم تُرجع بعد (رقم {no})"
+    "unitLate": "لم تُرجع بعد (رقم {no})",
+    "actionsMenu": "إجراءات أخرى على الطلبية"
   },
   "stock": {
     "parts": {

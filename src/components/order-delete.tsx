@@ -34,7 +34,6 @@ export function OrderDeleteZone({
   expenseCount: number;
 }) {
   const t = useTranslations();
-  const { locale } = useParams<{ locale: Locale }>();
   const [open, setOpen] = useState(false);
 
   return (
@@ -51,40 +50,73 @@ export function OrderDeleteZone({
         {t("orders.deleteOrder")}
       </Button>
 
-      <ConfirmDialog
+      <OrderDeleteDialog
         open={open}
         onOpenChange={setOpen}
-        icon={<Trash2 className="size-4" />}
-        title={t("orders.deleteConfirmTitle", { name: customerName })}
-        description={
-          <>
-            {/* Le numéro est un code latin : isolé, sinon l'ordre se brise
-                dans une phrase arabe. */}
-            {t.rich("orders.deleteConfirmBody", {
-              orderNo,
-              no: (chunks) => <bdi className="text-foreground font-medium">{chunks}</bdi>,
-            })}
-            {expenseCount > 0 && (
-              <>
-                {" "}
-                {t("orders.deleteConfirmExpenses", {
-                  count: formatNumber(expenseCount, locale),
-                })}
-              </>
-            )}
-          </>
-        }
-        confirmLabel={t("orders.deleteOrder")}
-        cancelLabel={t("orders.keepOrder")}
-        onConfirm={async () => {
-          const data = new FormData();
-          data.set("id", String(orderId));
-          data.set("locale", locale);
-          // Réussite = redirection vers la liste : l'action ne rend la main
-          // qu'en cas d'échec, que le tiroir affiche alors.
-          return await deleteOrder(data);
-        }}
+        orderId={orderId}
+        orderNo={orderNo}
+        customerName={customerName}
+        expenseCount={expenseCount}
       />
     </>
+  );
+}
+
+/**
+ * La confirmation de suppression seule — ouverte par la zone du bas de la
+ * fiche ou par le menu ⋯ du haut (`OrderActionsMenu`).
+ */
+export function OrderDeleteDialog({
+  open,
+  onOpenChange,
+  orderId,
+  orderNo,
+  customerName,
+  expenseCount,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  orderId: number;
+  orderNo: string;
+  customerName: string;
+  expenseCount: number;
+}) {
+  const t = useTranslations();
+  const { locale } = useParams<{ locale: Locale }>();
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      icon={<Trash2 className="size-4" />}
+      title={t("orders.deleteConfirmTitle", { name: customerName })}
+      description={
+        <>
+          {/* Le numéro est un code latin : isolé, sinon l'ordre se brise
+              dans une phrase arabe. */}
+          {t.rich("orders.deleteConfirmBody", {
+            orderNo,
+            no: (chunks) => <bdi className="text-foreground font-medium">{chunks}</bdi>,
+          })}
+          {expenseCount > 0 && (
+            <>
+              {" "}
+              {t("orders.deleteConfirmExpenses", {
+                count: formatNumber(expenseCount, locale),
+              })}
+            </>
+          )}
+        </>
+      }
+      confirmLabel={t("orders.deleteOrder")}
+      cancelLabel={t("orders.keepOrder")}
+      onConfirm={async () => {
+        const data = new FormData();
+        data.set("id", String(orderId));
+        data.set("locale", locale);
+        // Réussite = redirection vers la liste : l'action ne rend la main
+        // qu'en cas d'échec, que le tiroir affiche alors.
+        return await deleteOrder(data);
+      }}
+    />
   );
 }

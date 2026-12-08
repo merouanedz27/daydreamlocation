@@ -56,7 +56,10 @@ export function NewOrderFab() {
 
   return (
     <>
-      <div className="h-20 md:hidden" aria-hidden />
+      {/* Encoche iPhone et barre Safari flottante (iOS 26) comprises : sans
+          l'encart, le dernier bouton de la fiche (« Supprimer ») restait sous
+          le ✎ ou le bandeau « nouvelle version » sur l'iPhone du client. */}
+      <div className="h-[calc(6rem+env(safe-area-inset-bottom))] md:hidden" aria-hidden />
       <Link
         href={href}
         aria-label={label}
