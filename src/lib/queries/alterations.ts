@@ -3,6 +3,7 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
 import { isUuid } from "@/lib/alteration-url";
+import { todayIso } from "@/lib/rental-range";
 
 /**
  * Les retouches, lues par `list_alterations()` — la SEULE porte du tailleur,
@@ -18,18 +19,36 @@ export type AlterationStatus = "a_faire" | "taillee";
 /** Fenêtre de l'onglet « Taillées » : le mois écoulé suffit à retrouver une pièce. */
 export const DONE_WINDOW_DAYS = 30;
 
-export async function listAlterations(status: AlterationStatus): Promise<Alteration[]> {
+/**
+ * Fenêtre des pièces TAILLÉES :
+ * - `month` (défaut) : l'onglet « Taillées » du magasin, `DONE_WINDOW_DAYS`.
+ * - `today` : celui du TAILLEUR — les scans du jour (heure d'Alger), de quoi
+ *   annuler une erreur sans faire défiler tout le mois.
+ * - `all` : le calendrier de l'atelier, où compte la date de l'événement.
+ * Dans tous les cas, la base écarte les événements passés.
+ */
+export async function listAlterations(
+  status: AlterationStatus,
+  { doneWithin = "month" }: { doneWithin?: "month" | "today" | "all" } = {},
+): Promise<Alteration[]> {
   const supabase = await createClient();
   const since =
-    status === "taillee"
-      ? new Date(Date.now() - DONE_WINDOW_DAYS * 24 * 3600 * 1000).toISOString()
-      : undefined;
+    status !== "taillee" || doneWithin === "all"
+      ? undefined
+      : doneWithin === "today"
+        ? startOfAlgiersDay()
+        : new Date(Date.now() - DONE_WINDOW_DAYS * 24 * 3600 * 1000).toISOString();
   const { data, error } = await supabase.rpc("list_alterations", {
     p_status: status,
     p_done_since: since,
   });
   if (error) throw error;
   return data ?? [];
+}
+
+/** Minuit à Alger (UTC+1 toute l'année, sans heure d'été), en ISO. */
+function startOfAlgiersDay(): string {
+  return new Date(`${todayIso()}T00:00:00+01:00`).toISOString();
 }
 
 /** Une retouche par son id — la page ouverte par l'appareil photo du téléphone. */
@@ -52,8 +71,10 @@ export const countPendingAlterations = cache(async (): Promise<number> => {
     .select("id, orders!inner ( status )", { count: "exact", head: true })
     .eq("status", "a_faire")
     .not("order_line_id", "is", null)
-    // Comme la liste : une commande annulée ne part plus chez le tailleur.
-    .neq("orders.status", "annulee");
+    // Comme la liste : une commande annulée ne part plus chez le tailleur…
+    .neq("orders.status", "annulee")
+    // … et un événement passé sort la pièce de la liste.
+    .gte("orders.event_date", todayIso());
   if (error) return 0;
   return count ?? 0;
 });

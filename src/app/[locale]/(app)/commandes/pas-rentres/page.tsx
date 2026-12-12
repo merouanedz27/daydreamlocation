@@ -5,6 +5,8 @@ import { OrderRowList } from "@/components/order-row";
 import { getNotReturned } from "@/lib/queries/orders-list";
 import { daysBetween, todayIso } from "@/lib/rental-range";
 import { formatNumber } from "@/lib/format";
+import { Link } from "@/i18n/navigation";
+import { cn } from "@/lib/utils";
 import type { Locale } from "@/i18n/routing";
 
 export async function generateMetadata(props: {
@@ -27,17 +29,40 @@ export default async function NotReturnedPage({
   searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; vue?: string }>;
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
   const l = locale as Locale;
   const t = await getTranslations();
 
-  const { q = "" } = await searchParams;
-  const orders = await getNotReturned(q);
+  const { q = "", vue } = await searchParams;
+  const all = await getNotReturned(q);
   const today = todayIso();
+  // « Aujourd'hui » (par défaut) : ce qui doit être rentré ce soir — retour
+  // prévu aujourd'hui ou déjà dépassé. « Tous » : aussi les retours à venir.
+  // Filtré en mémoire : la requête charge déjà toute la liste.
+  const showAll = vue === "tous";
+  const due = all.filter((o) => daysBetween(today, o.return_due_date) <= 0);
+  const orders = showAll ? all : due;
   const late = orders.filter((o) => daysBetween(today, o.return_due_date) < 0).length;
+  const qs = q ? `q=${encodeURIComponent(q)}` : "";
+  const filters = [
+    {
+      key: "today",
+      href: `/commandes/pas-rentres${qs ? `?${qs}` : ""}`,
+      label: t("calendar.today"),
+      count: due.length,
+      active: !showAll,
+    },
+    {
+      key: "all",
+      href: `/commandes/pas-rentres?vue=tous${qs ? `&${qs}` : ""}`,
+      label: t("calendar.all"),
+      count: all.length,
+      active: showAll,
+    },
+  ];
 
   return (
     <div>
@@ -54,6 +79,26 @@ export default async function NotReturnedPage({
         )}
       </p>
 
+      <nav aria-label={t("calendar.returnFilter")} className="mt-4 flex gap-2">
+        {filters.map((f) => (
+          <Link
+            key={f.key}
+            href={f.href}
+            replace
+            aria-current={f.active ? "page" : undefined}
+            className={cn(
+              "press flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full border px-4 text-sm whitespace-nowrap",
+              f.active
+                ? "border-primary bg-primary text-primary-foreground font-medium"
+                : "border-border text-muted-foreground hover:bg-muted",
+            )}
+          >
+            {f.label}
+            <span className="tabular opacity-80">{formatNumber(f.count, l)}</span>
+          </Link>
+        ))}
+      </nav>
+
       <div className="mt-4">
         {orders.length ? (
           <OrderRowList orders={orders} date="return" action="returned" collect />
@@ -61,7 +106,11 @@ export default async function NotReturnedPage({
           <div className="border-border flex flex-col items-center rounded-lg border border-dashed px-6 py-14 text-center">
             <CircleCheck className="text-success-foreground size-8" aria-hidden />
             <p className="text-muted-foreground mt-3 text-sm">
-              {q ? t("search.noMatch", { q }) : t("calendar.allBack")}
+              {q
+                ? t("search.noMatch", { q })
+                : showAll
+                  ? t("calendar.allBack")
+                  : t("calendar.noneDueToday")}
             </p>
           </div>
         )}

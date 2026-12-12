@@ -91,7 +91,8 @@ test("pas rentrés : le $ encaisse le reste depuis la liste", async ({ page }) =
   await expect(allez).toHaveAttribute("aria-checked", "true");
   await expect(allez).toBeEnabled({ timeout: 60_000 });
 
-  await page.goto(`/fr/commandes/pas-rentres?q=${encodeURIComponent(name)}`);
+  // Retour dans 11 jours : seulement sous « Tous » (le défaut est « Aujourd'hui »).
+  await page.goto(`/fr/commandes/pas-rentres?vue=tous&q=${encodeURIComponent(name)}`);
   const collect = page.getByRole("button", { name: `Encaisser le reste — ${name}` });
   await expect(collect).toBeVisible({ timeout: 60_000 });
   await collect.click();

@@ -89,6 +89,7 @@ test.describe("tailleur — l'atelier seul", () => {
   test("ouvre l'atelier", async ({ page }) => {
     await visit(page, "/fr/atelier");
     await visit(page, "/fr/atelier/taillees");
+    await visit(page, "/fr/atelier/calendrier");
   });
 
   test("renvoyé du magasin vers l'atelier", async ({ page }) => {

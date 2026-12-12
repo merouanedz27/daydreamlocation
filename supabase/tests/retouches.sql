@@ -293,6 +293,49 @@ begin
   select note into v_text from public.line_alterations where id = v_alt2;
   insert into test_results values ('20. id d''une autre commande ignore', 'Col', coalesce(v_text, 'NULL'), v_text = 'Col');
 
+  -- 10b. Une note « 00 cm » n'est pas une retouche ; « 0,5 cm » et « Ourlet » si.
+  v_lines := jsonb_build_array(
+    jsonb_build_object('kind', 'named', 'name', 'Pantalon Z1', 'unitPrice', 0,
+                       'alteration', jsonb_build_object('note', '00 cm')),
+    jsonb_build_object('kind', 'named', 'name', 'Pantalon Z2', 'unitPrice', 0,
+                       'alteration', jsonb_build_object('note', '0,5 cm')),
+    jsonb_build_object('kind', 'named', 'name', 'Pantalon Z3', 'unitPrice', 0,
+                       'alteration', jsonb_build_object('note', 'Ourlet'))
+  );
+  v_text := pg_temp.text_as(v_staff, format(
+    'select public.create_order(%L, null, (current_date + 12)::date, null, null, 0, 0, 0, null, %L::jsonb)::text',
+    'Client ZERO', v_lines));
+  select string_agg(note, ',' order by note) into v_text
+  from public.line_alterations where order_id = v_text::bigint;
+  insert into test_results values ('22. note 00 cm : pas de retouche', '0,5 cm,Ourlet',
+    coalesce(v_text, 'NULL'), v_text = '0,5 cm,Ourlet');
+
+  -- 10c. Une note changée en « 0 » supprime la retouche.
+  select order_id, id into v_order, v_alt2 from public.line_alterations where note = 'Ourlet'
+    and order_id = (select o.id from public.orders o where o.customer_name = 'Client ZERO');
+  v_lines := jsonb_build_array(
+    jsonb_build_object('kind', 'named', 'name', 'Pantalon Z3', 'unitPrice', 0,
+                       'alteration', jsonb_build_object('id', v_alt2, 'note', '0'))
+  );
+  n := pg_temp.run_as(v_staff, format(
+    'select public.update_order(%s, %L, null, (current_date + 12)::date, null, null, 0, 0, null, false, false, %L::jsonb)::int',
+    v_order, 'Client ZERO', v_lines));
+  select count(*) into n from public.line_alterations where order_id = v_order;
+  insert into test_results values ('23. note changee en 0 : retouche supprimee', '0', n::text, n = 0);
+
+  -- 10d. Une pièce « à faire » dont l'événement est passé sort de la liste.
+  select order_id, id into v_order, v_alt2 from public.line_alterations
+  where status = 'a_faire' and order_line_id is not null limit 1;
+  update public.orders set
+    pickup_date = current_date - 3, event_date = current_date - 2, return_due_date = current_date - 1
+  where id = v_order;
+  n := pg_temp.run_as(v_tail, format(
+    'select count(*) from public.list_alterations(''a_faire'') where id = %L', v_alt2));
+  insert into test_results values ('24. a faire, evenement passe : hors liste', '0', n::text, n = 0);
+  n := pg_temp.run_as(v_tail, format(
+    'select count(*) from public.list_alterations(p_id => %L)', v_alt2));
+  insert into test_results values ('25. a faire, evenement passe : lue par son id', '1', n::text, n = 1);
+
   -- 11. Un anonyme n'appelle rien.
   begin
     perform set_config('role', 'anon', true);

@@ -926,7 +926,10 @@
     "tomorrowHint": "Mariages de demain : ces clients retirent leur tenue aujourd'hui. Touchez ✈ quand la tenue sort.",
     "dayEmpty": "Aucune commande ce jour-là.",
     "allBack": "Toutes les tenues sont rentrées.",
-    "done": "Terminée (aller et retour validés)"
+    "done": "Terminée (aller et retour validés)",
+    "all": "Tous",
+    "returnFilter": "Retours à afficher",
+    "noneDueToday": "Rien à récupérer aujourd'hui."
   },
   "pressing": {
     "hint": "Déclarez ce qui part au dégraissage : la pièce ne peut plus être louée jusqu'à son retour.",
@@ -1213,7 +1216,9 @@
     "tabs": {
       "label": "Retouches",
       "pending": "Chez le tailleur",
-      "done": "Taillées"
+      "done": "Taillées",
+      "notDone": "Non taillé",
+      "doneToday": "Taillé aujourd'hui"
     },
     "scan": {
       "button": "Scanner une pièce taillée",
@@ -1259,7 +1264,19 @@
       "unknownLabel": "Étiquette inconnue : la retouche a été retirée de la commande.",
       "orderCancelled": "Cette commande est annulée."
     },
-    "noResults": "Aucune retouche ne correspond à « {q} »."
+    "noResults": "Aucune retouche ne correspond à « {q} ».",
+    "emptyDoneToday": "Aucune pièce taillée aujourd'hui.",
+    "calendar": {
+      "open": "Calendrier des événements",
+      "title": "Calendrier de l'atelier",
+      "back": "Retour à la liste",
+      "previous": "Mois précédent",
+      "next": "Mois suivant",
+      "dayCount": "{count, plural, =0 {aucun pantalon} =1 {1 pantalon} other {{n} pantalons}}",
+      "legendPending": "Pantalons à tailler",
+      "legendDone": "Tous taillés",
+      "dayEmpty": "Aucun pantalon pour ce jour."
+    }
   },
   "backup": {
     "sheets": {

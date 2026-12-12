@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { CircleCheck, Printer, Scissors } from "lucide-react";
+import { CalendarDays, CircleCheck, Printer, Scissors } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   AlterationList,
@@ -34,11 +34,19 @@ export async function AlterationsView({
    */
   q?: string;
 }) {
-  const base = mode === "tailor" ? "/atelier" : "/retouches";
+  const tailor = mode === "tailor";
+  const base = tailor ? "/atelier" : "/retouches";
   const [t, pending, done] = await Promise.all([
     getTranslations("alterations"),
     listAlterations("a_faire"),
-    status === "taillee" ? listAlterations("taillee") : Promise.resolve(null),
+    // Le tailleur : seulement les scans du JOUR — une pièce taillée quitte sa
+    // liste, il ne garde que de quoi annuler une erreur. Liste courte, donc
+    // toujours chargée : son compteur s'affiche sur les deux onglets.
+    tailor
+      ? listAlterations("taillee", { doneWithin: "today" })
+      : status === "taillee"
+        ? listAlterations("taillee")
+        : Promise.resolve(null),
   ]);
   const all = status === "a_faire" ? pending : (done ?? []);
   const items = all.filter((a) =>
@@ -49,13 +57,23 @@ export async function AlterationsView({
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl">{t(mode === "tailor" ? "atelierTitle" : "title")}</h1>
+        <h1 className="text-xl">{t(tailor ? "atelierTitle" : "title")}</h1>
         <p className="text-muted-foreground mt-1 text-sm">
-          {t(mode === "tailor" ? "atelierHint" : "hint")}
+          {t(tailor ? "atelierHint" : "hint")}
         </p>
       </div>
 
       <AlterationScanButton />
+
+      {/* Les événements à venir, jour par jour — ses pantalons seulement. */}
+      {tailor && (
+        <Button asChild variant="outline" className="h-12 w-full gap-2">
+          <Link href="/atelier/calendrier">
+            <CalendarDays className="size-5" aria-hidden />
+            {t("calendar.open")}
+          </Link>
+        </Button>
+      )}
 
       {/* Deux gestes : les NOUVELLES étiquettes seules (s'il y en a) et
           TOUTES les pièces à faire — sinon, une fois les premières imprimées,
@@ -79,7 +97,12 @@ export async function AlterationsView({
         </div>
       )}
 
-      <AlterationTabs base={base} pending={pending.length} done={done?.length ?? null} />
+      <AlterationTabs
+        base={base}
+        pending={pending.length}
+        done={done?.length ?? null}
+        tailor={tailor}
+      />
 
       {items.length === 0 && all.length > 0 ? (
         <p className="text-muted-foreground rounded-lg border border-dashed px-4 py-10 text-center text-sm">
@@ -92,7 +115,11 @@ export async function AlterationsView({
           ) : (
             <CircleCheck className="size-8" aria-hidden />
           )}
-          {status === "a_faire" ? t("emptyPending") : t("emptyDone", { days: DONE_WINDOW_DAYS })}
+          {status === "a_faire"
+            ? t("emptyPending")
+            : tailor
+              ? t("emptyDoneToday")
+              : t("emptyDone", { days: DONE_WINDOW_DAYS })}
         </div>
       ) : (
         <AlterationList items={items} mode={mode} />

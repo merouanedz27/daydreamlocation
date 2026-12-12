@@ -118,6 +118,7 @@ import type {
   Unavailability,
 } from "@/lib/queries/orders";
 import type { Locale } from "@/i18n/routing";
+import { isRealAlterationNote } from "@/lib/alteration-note";
 
 /* --------------------------------------------------------------------------
  * Le brouillon — une LIGNE DU TABLEUR.
@@ -509,9 +510,11 @@ export function OrderQuickForm({
     const note = null;
 
     const raw: DraftLine[] = filled.map(({ slot }) => {
-      const alteration = slot.alteration
-        ? { id: slot.alteration.id, note: slot.alteration.note }
-        : null;
+      // « 00 cm » : le pantalon va déjà, rien ne part chez le tailleur.
+      const alteration =
+        slot.alteration && isRealAlterationNote(slot.alteration.note)
+          ? { id: slot.alteration.id, note: slot.alteration.note }
+          : null;
       if (slot.external) {
         return {
           kind: "external",
@@ -627,7 +630,7 @@ export function OrderQuickForm({
     if (
       pants &&
       !pants.name.trim() &&
-      pants.alteration?.note.trim() &&
+      isRealAlterationNote(pants.alteration?.note) &&
       !issues[`part_${PANTS_SLOT}`]
     ) {
       issues[`part_${PANTS_SLOT}`] = { key: "alterations.errors.pantsRequired" };

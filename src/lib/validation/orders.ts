@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isAlgerianMobile, normalizePhone } from "@/lib/phone";
+import { isEmptyAlterationNote } from "@/lib/alteration-note";
 
 /** Messages = CLÉS i18n, jamais des phrases. Voir `daydream-i18n`. */
 
@@ -91,7 +92,9 @@ const lineAlteration = z
       .min(1, { message: "alterations.errors.noteRequired" })
       .max(200, { message: "alterations.errors.noteTooLong" }),
   })
-  .optional();
+  .optional()
+  // « 00 cm » : pas une retouche — la ligne part sans (`isEmptyAlterationNote`).
+  .transform((a) => (a && isEmptyAlterationNote(a.note) ? undefined : a));
 
 const unitLine = z.object({
   kind: z.literal("unit"),

@@ -71,22 +71,31 @@ export function AlterationScanButton({ className }: { className?: string }) {
   );
 }
 
-/** Onglets « Chez le tailleur » / « Taillées » — des liens, l'état est dans l'URL. */
+/**
+ * Onglets « Chez le tailleur » / « Taillées » — des liens, l'état est dans
+ * l'URL. Pour le tailleur, un filtre « Non taillé » / « Taillé aujourd'hui ».
+ */
 export function AlterationTabs({
   base,
   pending,
   done,
+  tailor = false,
 }: {
   base: string;
   pending: number;
   done: number | null;
+  tailor?: boolean;
 }) {
   const t = useTranslations("alterations");
   const { locale } = useParams<{ locale: Locale }>();
   const pathname = usePathname();
   const tabs = [
-    { href: base, label: t("tabs.pending"), count: pending as number | null },
-    { href: `${base}/taillees`, label: t("tabs.done"), count: done },
+    {
+      href: base,
+      label: t(tailor ? "tabs.notDone" : "tabs.pending"),
+      count: pending as number | null,
+    },
+    { href: `${base}/taillees`, label: t(tailor ? "tabs.doneToday" : "tabs.done"), count: done },
   ];
   return (
     <nav aria-label={t("tabs.label")} className="flex gap-2">
