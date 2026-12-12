@@ -33,8 +33,18 @@ import {
 } from "@/components/ui/select";
 import { createMember } from "@/lib/actions/team";
 import { PAY_TYPES } from "@/lib/pointage";
+import { scrollFocusedIntoView } from "@/lib/scroll-focused";
 import { MEMBER_ROLES } from "@/lib/validation/team";
 import type { Locale } from "@/i18n/routing";
+
+const EMPTY_DRAFT = {
+  full_name: "",
+  email: "",
+  password: "",
+  role: "staff",
+  pay_type: "permanent",
+};
+type Draft = typeof EMPTY_DRAFT;
 
 /**
  * Créer un compte d'équipe.
@@ -50,6 +60,12 @@ export function MemberForm() {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [field, setField] = useState<string | null>(null);
+  // La saisie vit ICI, au-dessus du tiroir : son contenu est démonté à la
+  // fermeture, et un tiroir refermé par erreur ne doit pas tout effacer.
+  // Elle n'est vidée qu'après une création réussie.
+  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  const set = (key: keyof Draft) => (value: string) =>
+    setDraft((d) => ({ ...d, [key]: value }));
 
   function onSubmit(formData: FormData) {
     setError(null);
@@ -59,6 +75,7 @@ export function MemberForm() {
     startTransition(async () => {
       const result = await createMember(formData);
       if (result.ok) {
+        setDraft(EMPTY_DRAFT);
         setOpen(false);
         toast.success(t("team.createdToast", { name }));
         return;
@@ -76,7 +93,7 @@ export function MemberForm() {
   }
 
   return (
-    <Drawer open={open} onOpenChange={setOpen}>
+    <Drawer open={open} onOpenChange={setOpen} repositionInputs={false}>
       <DrawerTrigger asChild>
         <Button className="h-11">
           <UserPlus className="size-4" aria-hidden />
@@ -93,13 +110,15 @@ export function MemberForm() {
         <form action={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
           <input type="hidden" name="locale" value={locale} />
 
-          <div className="flex-1 overflow-y-auto px-4">
+          <div className="flex-1 overflow-y-auto px-4" onFocus={scrollFocusedIntoView}>
             <FieldGroup>
               <Field data-invalid={field === "full_name" || undefined}>
                 <FieldLabel htmlFor="full_name">{t("team.fullName")}</FieldLabel>
                 <Input
                   id="full_name"
                   name="full_name"
+                  value={draft.full_name}
+                  onChange={(e) => set("full_name")(e.target.value)}
                   required
                   autoComplete="off"
                   disabled={isPending}
@@ -115,6 +134,8 @@ export function MemberForm() {
                   name="email"
                   type="email"
                   inputMode="email"
+                  value={draft.email}
+                  onChange={(e) => set("email")(e.target.value)}
                   required
                   // Le compte du MEMBRE, pas celui de l'administrateur qui
                   // saisit : le remplissage automatique n'a rien à proposer.
@@ -132,6 +153,8 @@ export function MemberForm() {
                   id="password"
                   name="password"
                   type="password"
+                  value={draft.password}
+                  onChange={(e) => set("password")(e.target.value)}
                   required
                   minLength={8}
                   autoComplete="new-password"
@@ -144,7 +167,12 @@ export function MemberForm() {
 
               <Field data-invalid={field === "role" || undefined}>
                 <FieldLabel htmlFor="role">{t("team.role")}</FieldLabel>
-                <Select name="role" defaultValue="staff" disabled={isPending}>
+                <Select
+                  name="role"
+                  value={draft.role}
+                  onValueChange={set("role")}
+                  disabled={isPending}
+                >
                   <SelectTrigger id="role" className="h-12 w-full text-base">
                     <SelectValue />
                   </SelectTrigger>
@@ -162,7 +190,12 @@ export function MemberForm() {
 
               <Field data-invalid={field === "pay_type" || undefined}>
                 <FieldLabel htmlFor="pay_type">{t("pointage.payTypeLabel")}</FieldLabel>
-                <Select name="pay_type" defaultValue="permanent" disabled={isPending}>
+                <Select
+                  name="pay_type"
+                  value={draft.pay_type}
+                  onValueChange={set("pay_type")}
+                  disabled={isPending}
+                >
                   <SelectTrigger id="pay_type" className="h-12 w-full text-base">
                     <SelectValue />
                   </SelectTrigger>

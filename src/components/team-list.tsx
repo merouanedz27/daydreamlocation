@@ -40,6 +40,7 @@ import {
 } from "@/lib/actions/team";
 import { setPayType } from "@/lib/actions/pointage";
 import { cn } from "@/lib/utils";
+import { scrollFocusedIntoView } from "@/lib/scroll-focused";
 import { Highlight } from "@/components/highlight";
 import { MEMBER_ROLES, type MemberRole } from "@/lib/validation/team";
 import type { Member } from "@/lib/queries/profiles";
@@ -377,6 +378,7 @@ function PasswordDrawer({
     <Drawer
       open={open}
       dismissible={!isPending}
+      repositionInputs={false}
       onOpenChange={(next) => {
         if (isPending && !next) return;
         if (!next) setFieldError(null);
@@ -392,7 +394,7 @@ function PasswordDrawer({
         </DrawerHeader>
 
         <form action={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
-          <div className="flex-1 overflow-y-auto px-4">
+          <div className="flex-1 overflow-y-auto px-4" onFocus={scrollFocusedIntoView}>
             <Field data-invalid={fieldError ? true : undefined}>
               <FieldLabel htmlFor="new-password">{t("team.newPassword")}</FieldLabel>
               <Input
