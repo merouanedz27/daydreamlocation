@@ -386,6 +386,7 @@ export default async function OrderPage({
                     name={order.customer_name}
                     pickedUp={order.picked_up}
                     returned={order.returned}
+                    verified={order.verified}
                     hasRental={order.has_rental}
                   />
                   {/* Qui a contrôlé et validé le retour : au propriétaire seul.

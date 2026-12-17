@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Spinner } from "@/components/ui/spinner";
 import { sendOrQueue } from "@/lib/offline/outbox";
 import { useOutbox } from "@/components/offline-sync";
+import type { CheckField } from "@/lib/offline/types";
 import { cn } from "@/lib/utils";
 
 /**
@@ -26,6 +27,7 @@ export function OrderChecks({
   name,
   pickedUp,
   returned,
+  verified,
   hasRental = true,
 }: {
   orderId: number;
@@ -33,6 +35,8 @@ export function OrderChecks({
   name: string;
   pickedUp: boolean;
   returned: boolean;
+  /** « Vérifié » : la commande contrôlée avant la sortie — la même case que sur l'écran Sortie. */
+  verified: boolean;
   /** Faux pour une vente seule : rien ne revient, la base coche le retour avec la sortie. */
   hasRental?: boolean;
 }) {
@@ -56,6 +60,13 @@ export function OrderChecks({
           label={t("orders.returned")}
         />
       )}
+      <CheckRow
+        orderId={orderId}
+        name={name}
+        field="verified"
+        checked={verified}
+        label={t("orders.verified")}
+      />
     </div>
   );
 }
@@ -69,7 +80,7 @@ function CheckRow({
 }: {
   orderId: number;
   name: string;
-  field: "picked_up" | "returned";
+  field: CheckField;
   checked: boolean;
   label: string;
 }) {
@@ -123,7 +134,9 @@ function CheckRow({
           "press flex min-h-14 w-full items-center gap-3 rounded-lg border px-4 py-3 text-start [--press-scale:0.98]",
           "focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
           shown
-            ? "border-gold-strong bg-gold-soft"
+            ? field === "verified"
+              ? "border-success bg-success-soft"
+              : "border-gold-strong bg-gold-soft"
             : "border-border bg-card hover:border-gold-strong",
         )}
       >
@@ -133,7 +146,9 @@ function CheckRow({
           className={cn(
             "flex size-6 shrink-0 items-center justify-center rounded-md border",
             shown
-              ? "bg-primary text-primary-foreground border-transparent"
+              ? field === "verified"
+                ? "bg-success text-background border-transparent"
+                : "bg-primary text-primary-foreground border-transparent"
               : "border-border bg-background",
           )}
           aria-hidden

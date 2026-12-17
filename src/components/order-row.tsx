@@ -75,18 +75,23 @@ export function OrderListRow({
     <li
       className={cn(
         "border-border flex items-center gap-1 border-b last:border-b-0",
-        isVerified && "bg-destructive/15 border-s-destructive border-s-4",
+        // Vert : « c'est bon ». Le rouge reste réservé à l'argent dû ($).
+        isVerified && "bg-success-soft border-s-success border-s-4",
       )}
     >
       <Link
         href={`/commandes/${order.id}`}
         className="press-row hover:bg-muted/60 flex min-h-14 min-w-0 flex-1 items-center gap-2 py-2 ps-3 pe-1"
       >
-        <StatusIcons pickedUp={order.picked_up} returned={order.returned} />
+        {/* Avec un bouton ✈ / ✓ en bout de ligne, la colonne d'icônes répète
+            ce qu'il montre déjà : sa place revient au nom du client. */}
+        {!action && <StatusIcons pickedUp={order.picked_up} returned={order.returned} />}
         <span className="min-w-0 flex-1">
           <span
             className={cn(
-              "block truncate font-medium",
+              // Deux lignes avant de couper : jusqu'à cinq boutons ronds
+              // partagent la ligne, le prénom doit rester lisible.
+              "line-clamp-2 font-medium break-words",
               isOrderDone(order) && DONE_NAME_CLASS,
             )}
           >
@@ -264,7 +269,7 @@ function CheckButton({
         "press me-2 flex h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full border px-3 text-sm",
         shown
           ? field === "verified"
-            ? "bg-destructive text-destructive-foreground border-transparent"
+            ? "bg-success text-background border-transparent"
             : "bg-primary text-primary-foreground border-transparent"
           : "border-border bg-card hover:border-gold-strong",
       )}
