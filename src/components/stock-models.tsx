@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Archive, ArchiveRestore, Ellipsis, Shirt, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, Ellipsis, Hash, Shirt, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -54,6 +54,17 @@ const viewSetting = createDeviceSetting<ListView>({
   sanitize: (value) => (value === "list" || value === "table" ? value : null),
 });
 
+/*
+ * Colonne « Réf » du tableau : masquée par défaut. Sur un téléphone, elle
+ * prenait la place des prix et poussait le tableau hors de l'écran ; qui en
+ * a besoin l'affiche d'un toucher, et le choix reste sur l'appareil.
+ */
+const refSetting = createDeviceSetting<boolean>({
+  key: "daydream.stock.showRef",
+  fallback: false,
+  sanitize: (value) => (typeof value === "boolean" ? value : null),
+});
+
 export function StockModels({
   models,
   archived,
@@ -68,6 +79,7 @@ export function StockModels({
   const router = useRouter();
   const { locale } = useParams<{ locale: Locale }>();
   const view = viewSetting.useValue();
+  const showRef = refSetting.useValue();
   const [menu, setMenu] = useState<MenuModel | null>(null);
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -205,20 +217,38 @@ export function StockModels({
           <p className="text-muted-foreground text-sm">
             {t("stock.modelCount", { count: formatNumber(models.length, locale) })}
           </p>
-          <ViewToggle view={view} onChange={viewSetting.set} />
+          <div className="flex items-center gap-2">
+            {view === "table" && (
+              <Button
+                type="button"
+                variant="outline"
+                aria-pressed={showRef}
+                onClick={() => refSetting.set(!showRef)}
+                title={t(showRef ? "stock.hideRef" : "stock.showRef")}
+                className={cn("h-11 px-3", showRef && "bg-gold-soft text-foreground")}
+              >
+                <Hash className="size-4" aria-hidden />
+                {t("stock.short.ref")}
+              </Button>
+            )}
+            <ViewToggle view={view} onChange={viewSetting.set} />
+          </div>
         </div>
       )}
 
       {view === "list" ? (
-        <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        /* `minmax(0, 1fr)` et non `1fr` (= `minmax(auto, 1fr)`) : sans cela, une
+           ligne de texte trop longue élargit la colonne au-delà de l'écran et la
+           carte, rognée par le layout, paraît décalée sur le côté. */
+        <ul className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {models.map((model) => (
-            <li key={model.id}>
+            <li key={model.id} className="min-w-0">
               <Link
                 href={`/stock/${model.id}`}
                 {...hold(model)}
                 aria-selected={canEdit ? selected.has(model.id) : undefined}
                 className={cn(
-                  "press border-border bg-card hover:border-gold-strong active:border-gold-strong flex [--press-scale:0.98] items-center gap-3 rounded-lg border p-3",
+                  "press border-border bg-card hover:border-gold-strong active:border-gold-strong flex w-full min-w-0 [--press-scale:0.98] items-center gap-3 rounded-lg border p-3",
                   holdable,
                   selecting && "ps-0",
                   selected.has(model.id) && "border-gold-strong bg-gold-soft ring-gold-strong ring-1",
@@ -300,136 +330,192 @@ export function StockModels({
           ))}
         </ul>
       ) : (
-        /* Tableau compact, à petite vignette. Cinq colonnes ; la catégorie se masque
-           sur téléphone pour que les quatre autres tiennent sans défiler. */
+        /* Tableau compact, à petite vignette. La catégorie se masque sur
+           téléphone, la réf est optionnelle. Si l'écran reste trop étroit, le
+           tableau défile de côté au lieu d'être rogné : `overflow-clip` du cadre
+           coupait les colonnes sans jamais permettre de les atteindre. */
         <div className={sheet.wrapper}>
-          <table className={sheet.table}>
-            <thead>
-              <tr className={sheet.headRow}>
-                <th scope="col" className={cn(sheet.th, "text-start", selecting && "ps-0")}>
-                  <span className={sheet.thInner}>
-                    {selecting && (
-                      <SelectBox
-                        checked={allSelected}
-                        indeterminate={!allSelected}
-                        onChange={toggleAll}
-                        label={t("orders.selectAll")}
-                      />
-                    )}
-                    {t("stock.short.ref")}
-                  </span>
-                </th>
-                <th scope="col" className={cn(sheet.th, "text-start")}>
-                  <span className={sheet.thInner}>{t("stock.short.model")}</span>
-                </th>
-                <th scope="col" className={cn(sheet.th, "hidden text-start sm:table-cell")}>
-                  <span className={sheet.thInner}>{t("stock.short.category")}</span>
-                </th>
-                <th scope="col" className={cn(sheet.th, "text-end")}>
-                  <span className={cn(sheet.thInner, "justify-end")}>
-                    {t("orders.withCurrency", {
-                      label: t("stock.price"),
-                      currency: CURRENCY_SUFFIX[locale],
-                    })}
-                  </span>
-                </th>
-                <th scope="col" className={cn(sheet.th, "text-end")}>
-                  <span className={cn(sheet.thInner, "justify-end")}>
-                    {t("stock.short.available")}
-                  </span>
-                </th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {models.map((model) => (
-                /* Ligne entière cliquable ; le vrai lien reste dans la première
-                   cellule (même principe que le tableau des commandes). */
-                <tr
-                  key={model.id}
-                  {...hold(model)}
-                  onClick={(e) => {
-                    if ((e.target as HTMLElement).closest("a,button,label,input")) return;
-                    router.push(`/stock/${model.id}`, { locale });
-                  }}
-                  aria-selected={canEdit ? selected.has(model.id) : undefined}
-                  className={cn(sheet.row, holdable, selected.has(model.id) && "[&>td]:bg-gold-soft")}
-                >
-                  <td
-                    className={cn(sheet.td, "text-start md:whitespace-nowrap", selecting && "ps-0")}
+          <div className="overflow-x-auto overscroll-x-contain">
+            <table className={sheet.table}>
+              <thead>
+                <tr className={cn(sheet.headRow, "static")}>
+                  {showRef && (
+                    <th scope="col" className={cn(sheet.th, "text-start", selecting && "ps-0")}>
+                      <span className={sheet.thInner}>
+                        {selecting && (
+                          <SelectBox
+                            checked={allSelected}
+                            indeterminate={!allSelected}
+                            onChange={toggleAll}
+                            label={t("orders.selectAll")}
+                          />
+                        )}
+                        {t("stock.short.ref")}
+                      </span>
+                    </th>
+                  )}
+                  <th
+                    scope="col"
+                    className={cn(sheet.th, "text-start", !showRef && selecting && "ps-0")}
                   >
-                    <div className="flex items-center">
-                      {selecting && (
+                    <span className={sheet.thInner}>
+                      {!showRef && selecting && (
                         <SelectBox
-                          checked={selected.has(model.id)}
-                          onChange={() => toggleOne(model.id)}
-                          label={t("orders.selectNamed", { name: model.name })}
+                          checked={allSelected}
+                          indeterminate={!allSelected}
+                          onChange={toggleAll}
+                          label={t("orders.selectAll")}
                         />
                       )}
-                      <Link href={`/stock/${model.id}`} className={sheet.rowLink}>
-                        <bdi className="block min-w-14 wrap-anywhere">
-                          <Highlight text={model.ref} />
-                        </bdi>
-                      </Link>
-                    </div>
-                  </td>
-                  <td className={cn(sheet.td, "text-start")}>
-                    {/* Une petite vignette : on reconnaît le vêtement avant de lire son nom. */}
-                    <div className="flex items-center gap-2">
-                      <ModelThumb photo={model.photo} className="size-10" />
-                      <div className="min-w-0">
-                        <span className="block min-w-14 wrap-anywhere">
-                          <Highlight text={model.name} />
-                        </span>
-                        {model.sizes.length > 0 && (
-                          <bdi className="text-muted-foreground block text-xs">
-                            {model.sizes.join(" · ")}
-                          </bdi>
-                        )}
-                      </div>
-                    </div>
-                  </td>
-                  <td className={cn(sheet.td, "text-muted-foreground hidden text-start sm:table-cell")}>
-                    {model.category ?? "—"}
-                  </td>
-                  <td className={cn(sheet.td, "tabular text-end whitespace-nowrap")}>
-                    {model.price > 0 && model.purchasePrice > 0 ? (
-                      formatNumber(model.price, locale)
-                    ) : (
-                      <span className="bg-gold-soft text-foreground rounded px-1.5 py-0.5 text-xs font-medium">
-                        {t("stock.priceMissing")}
-                      </span>
-                    )}
-                  </td>
-                  <td
-                    className={cn(
-                      sheet.td,
-                      "tabular text-end whitespace-nowrap",
-                      model.available > 0 ? "text-success" : "text-muted-foreground",
-                    )}
-                    title={t("stock.availableCount", {
-                      available: model.available,
-                      total: model.total,
-                    })}
-                  >
-                    {/* « disponibles / total » se lit de gauche à droite, même en arabe :
-                        sans isolat, les deux nombres s'inversent (« 5 / 0 »). */}
-                    <bdi dir="ltr">
-                      {`${formatNumber(model.available, locale)} / ${formatNumber(model.total, locale)}`}
-                    </bdi>
-                    {model.reserved > 0 && (
-                      <span className="text-muted-foreground block text-xs">
-                        {t("stock.reservedCount", {
-                          count: model.reserved,
-                          n: formatNumber(model.reserved, locale),
-                        })}
-                      </span>
-                    )}
-                  </td>
+                      {t("stock.short.model")}
+                    </span>
+                  </th>
+                  <th scope="col" className={cn(sheet.th, "hidden text-start sm:table-cell")}>
+                    <span className={sheet.thInner}>{t("stock.short.category")}</span>
+                  </th>
+                  <th scope="col" className={cn(sheet.th, "text-end")}>
+                    <span className={cn(sheet.thInner, "justify-end")}>
+                      {t("orders.withCurrency", {
+                        label: t("stock.price"),
+                        currency: CURRENCY_SUFFIX[locale],
+                      })}
+                    </span>
+                  </th>
+                  <th scope="col" className={cn(sheet.th, "text-end")}>
+                    <span className={cn(sheet.thInner, "justify-end")}>
+                      {t("stock.short.available")}
+                    </span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+
+              <tbody>
+                {models.map((model) => (
+                  /* Ligne entière cliquable ; le vrai lien reste dans la première
+                   cellule (même principe que le tableau des commandes). */
+                  <tr
+                    key={model.id}
+                    {...hold(model)}
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest("a,button,label,input")) return;
+                      router.push(`/stock/${model.id}`, { locale });
+                    }}
+                    aria-selected={canEdit ? selected.has(model.id) : undefined}
+                    className={cn(
+                      sheet.row,
+                      holdable,
+                      selected.has(model.id) && "[&>td]:bg-gold-soft",
+                    )}
+                  >
+                    {showRef && (
+                      <td
+                        className={cn(
+                          sheet.td,
+                          "text-start whitespace-nowrap",
+                          selecting && "ps-0",
+                        )}
+                      >
+                        <div className="flex items-center">
+                          {selecting && (
+                            <SelectBox
+                              checked={selected.has(model.id)}
+                              onChange={() => toggleOne(model.id)}
+                              label={t("orders.selectNamed", {
+                                name: model.name,
+                              })}
+                            />
+                          )}
+                          <Link href={`/stock/${model.id}`} className={sheet.rowLink}>
+                            <bdi>
+                              <Highlight text={model.ref} />
+                            </bdi>
+                          </Link>
+                        </div>
+                      </td>
+                    )}
+                    <td className={cn(sheet.td, "text-start", !showRef && selecting && "ps-0")}>
+                      {/* Une petite vignette : on reconnaît le vêtement avant de lire son nom. */}
+                      <div className="flex items-center gap-2">
+                        {!showRef && selecting && (
+                          <SelectBox
+                            checked={selected.has(model.id)}
+                            onChange={() => toggleOne(model.id)}
+                            label={t("orders.selectNamed", {
+                              name: model.name,
+                            })}
+                          />
+                        )}
+                        <ModelThumb photo={model.photo} className="size-10" />
+                        <div className="min-w-0">
+                          {/* Sans colonne réf, le lien de la ligne passe sur le nom :
+                            c'est lui qui donne son nom accessible à la ligne. */}
+                          {showRef ? (
+                            <span className="block min-w-24 wrap-break-word">
+                              <Highlight text={model.name} />
+                            </span>
+                          ) : (
+                            <Link
+                              href={`/stock/${model.id}`}
+                              className={cn(sheet.rowLink, "block min-w-24 wrap-break-word")}
+                            >
+                              <Highlight text={model.name} />
+                            </Link>
+                          )}
+                          {model.sizes.length > 0 && (
+                            <bdi className="text-muted-foreground block text-xs">
+                              {model.sizes.join(" · ")}
+                            </bdi>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+                    <td
+                      className={cn(
+                        sheet.td,
+                        "text-muted-foreground hidden text-start sm:table-cell",
+                      )}
+                    >
+                      {model.category ?? "—"}
+                    </td>
+                    <td className={cn(sheet.td, "tabular text-end whitespace-nowrap")}>
+                      {model.price > 0 && model.purchasePrice > 0 ? (
+                        formatNumber(model.price, locale)
+                      ) : (
+                        <span className="bg-gold-soft text-foreground rounded px-1.5 py-0.5 text-xs font-medium">
+                          {t("stock.priceMissing")}
+                        </span>
+                      )}
+                    </td>
+                    <td
+                      className={cn(
+                        sheet.td,
+                        "tabular text-end whitespace-nowrap",
+                        model.available > 0 ? "text-success" : "text-muted-foreground",
+                      )}
+                      title={t("stock.availableCount", {
+                        available: model.available,
+                        total: model.total,
+                      })}
+                    >
+                      {/* « disponibles / total » se lit de gauche à droite, même en arabe :
+                        sans isolat, les deux nombres s'inversent (« 5 / 0 »). */}
+                      <bdi dir="ltr">
+                        {`${formatNumber(model.available, locale)} / ${formatNumber(model.total, locale)}`}
+                      </bdi>
+                      {model.reserved > 0 && (
+                        <span className="text-muted-foreground block text-xs">
+                          {t("stock.reservedCount", {
+                            count: model.reserved,
+                            n: formatNumber(model.reserved, locale),
+                          })}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

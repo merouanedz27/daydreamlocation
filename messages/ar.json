@@ -474,6 +474,8 @@
     "increaseFor": "واحدة أكثر من مقاس {size}",
     "priceRequiredHint": "سعر كراء كل قطعة. يملأ سعر الطلبيات، وبالتالي الربح.",
     "priceMissing": "السعر غير محدد",
+    "showRef": "إظهار عمود المرجع",
+    "hideRef": "إخفاء عمود المرجع",
     "rentalPrice": "سعر الكراء",
     "purchasePriceModel": "سعر الشراء (للقطعة)",
     "purchasePriceModelHint": "ثمن قطعة واحدة. مجموعه على كل القطع يعطي رقم الأعمال في لوحة القيادة.",

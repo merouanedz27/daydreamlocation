@@ -474,6 +474,8 @@
     "increaseFor": "Une de plus en {size}",
     "priceRequiredHint": "Prix de location de chaque pièce. Il remplit le prix des commandes, donc le bénéfice.",
     "priceMissing": "Prix à définir",
+    "showRef": "Afficher la colonne Réf",
+    "hideRef": "Masquer la colonne Réf",
     "rentalPrice": "Prix de location",
     "purchasePriceModel": "Prix d'achat (par pièce)",
     "purchasePriceModelHint": "Ce que coûte UNE pièce. Additionné sur toutes les pièces, il fait le chiffre d'affaires du tableau de bord.",
