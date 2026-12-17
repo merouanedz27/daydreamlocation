@@ -410,14 +410,20 @@ export async function setOrderChecks(formData: FormData): Promise<ActionResult> 
   }
 
   const field = String(formData.get("field"));
-  if (field !== "picked_up" && field !== "returned") {
+  if (field !== "picked_up" && field !== "returned" && field !== "verified") {
     return { ok: false, error: "errors.generic" };
   }
 
   const value = formData.get("value") === "1";
   // Objet littéral plutôt qu'une clé calculée : le type de la colonne reste
-  // vérifié par TypeScript.
-  const patch = field === "picked_up" ? { picked_up: value } : { returned: value };
+  // vérifié par TypeScript. « Vérifié » (écran Sortie) n'a aucun effet sur le
+  // statut : le trigger ne regarde que les deux autres cases.
+  const patch =
+    field === "picked_up"
+      ? { picked_up: value }
+      : field === "returned"
+        ? { returned: value }
+        : { verified: value };
 
   const supabase = await createClient();
   const { data, error } = await supabase

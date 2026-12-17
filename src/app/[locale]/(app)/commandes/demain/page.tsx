@@ -24,7 +24,8 @@ export async function generateMetadata(props: {
  * Un simple filtre, pas un second calendrier : le lendemain, la liste a
  * changé d'elle-même.
  *
- * Le bouton ✈ de chaque ligne valide la sortie en un toucher.
+ * Le bouton ✈ de chaque ligne valide la sortie en un toucher ; « Vérifié »
+ * marque la commande contrôlée, et la ligne passe en rouge.
  */
 export default async function TomorrowPage({
   params,
@@ -119,7 +120,7 @@ async function DaySection({
 
       <div className="mt-2">
         {orders.length ? (
-          <OrderRowList orders={orders} action="picked_up" collect />
+          <OrderRowList orders={orders} action="picked_up" collect verify />
         ) : (
           <p className="border-border text-muted-foreground rounded-lg border border-dashed px-4 py-5 text-center text-sm">
             {empty}

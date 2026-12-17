@@ -680,6 +680,7 @@ export type Database = {
           has_rental: boolean;
           returned_by: string | null;
           returned_at: string | null;
+          verified: boolean;
         };
         Insert: {
           order_no?: string;
@@ -707,6 +708,7 @@ export type Database = {
           has_rental?: boolean;
           returned_by?: string | null;
           returned_at?: string | null;
+          verified?: boolean;
         };
         Update: {
           order_no?: string;
@@ -734,6 +736,7 @@ export type Database = {
           has_rental?: boolean;
           returned_by?: string | null;
           returned_at?: string | null;
+          verified?: boolean;
         };
         Relationships: [
           {

@@ -45,7 +45,7 @@ export type OrderFields = Record<string, string>;
  * jamais hors ligne — la disponibilité se décide en base.
  */
 export type OutboxOp =
-  | { kind: "check"; orderId: number; field: "picked_up" | "returned"; value: boolean }
+  | { kind: "check"; orderId: number; field: CheckField; value: boolean }
   | {
       kind: "payment";
       orderId: number;
@@ -99,3 +99,6 @@ export type OutboxItem = {
   /** Valeurs de la clé : « {ref} déjà louée ». */
   errorValues?: Record<string, string>;
 };
+
+/** Les cases d’une commande cochables en un toucher : ✈, ✓, et « Vérifié » (Sortie). */
+export type CheckField = "picked_up" | "returned" | "verified";

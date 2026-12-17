@@ -4,7 +4,7 @@ import { useOptimistic, useState, useTransition } from "react";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { CircleCheck, DollarSign, Phone, Plane } from "lucide-react";
+import { CircleCheck, DollarSign, Phone, Plane, ShieldCheck } from "lucide-react";
 import { MessageButton } from "@/components/customer-message";
 import { PaymentDrawer } from "@/components/order-payment";
 import { Highlight } from "@/components/highlight";
@@ -14,7 +14,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Link } from "@/i18n/navigation";
 import { sendOrQueue } from "@/lib/offline/outbox";
 import { useOutbox } from "@/components/offline-sync";
-import type { OutboxItem } from "@/lib/offline/types";
+import type { CheckField, OutboxItem } from "@/lib/offline/types";
 import { formatDate, formatNumber } from "@/lib/format";
 import { DONE_NAME_CLASS, isOrderDone, type OrderRow as Order } from "@/lib/orders-query";
 import { daysBetween, todayIso } from "@/lib/rental-range";
@@ -40,12 +40,17 @@ const MAX_THUMBS = 4;
  * `action` ajoute un bouton de validation en un toucher (✈ sur « Demain »,
  * ✓ sur « Pas rentrés ») : l'employé coche depuis la liste, sans passer par
  * la fiche. Même action serveur que les cases de la fiche.
+ *
+ * `verify` (écran Sortie) ajoute « Vérifié » : l'employé qui a contrôlé la
+ * commande le touche, et toute la LIGNE passe en rouge — sur tous les
+ * téléphones, la case vit en base (`orders.verified`).
  */
 export function OrderListRow({
   order,
   date = "event",
   action,
   collect,
+  verify,
 }: {
   order: Order;
   /** Date affichée en bout de ligne : l'événement, ou le retour prévu. */
@@ -53,16 +58,26 @@ export function OrderListRow({
   action?: "picked_up" | "returned";
   /** Bouton $ « encaisser le reste » sur les lignes qui doivent encore. */
   collect?: boolean;
+  /** Bouton « Vérifié », et la ligne en rouge une fois vérifiée. */
+  verify?: boolean;
 }) {
   const t = useTranslations();
   const { locale } = useParams<{ locale: Locale }>();
+  // Tenu ICI et non dans le bouton : la couleur de la ligne suit le doigt.
+  const verified = useCheck(order.id, "verified", order.verified ?? false, order.customer_name);
+  const isVerified = verify && verified.shown;
 
   const late =
     order.picked_up && !order.returned && daysBetween(todayIso(), order.return_due_date) < 0;
   const shownDate = date === "return" ? order.return_due_date : order.event_date;
 
   return (
-    <li className="border-border flex items-center gap-1 border-b last:border-b-0">
+    <li
+      className={cn(
+        "border-border flex items-center gap-1 border-b last:border-b-0",
+        isVerified && "bg-destructive/15 border-s-destructive border-s-4",
+      )}
+    >
       <Link
         href={`/commandes/${order.id}`}
         className="press-row hover:bg-muted/60 flex min-h-14 min-w-0 flex-1 items-center gap-2 py-2 ps-3 pe-1"
@@ -130,6 +145,8 @@ export function OrderListRow({
         />
       )}
 
+      {verify && <CheckButton check={verified} field="verified" name={order.customer_name} />}
+
       {action && (
         <QuickCheck
           orderId={order.id}
@@ -164,21 +181,11 @@ function StatusIcons({ pickedUp, returned }: { pickedUp: boolean; returned: bool
 }
 
 /**
- * Validation en un toucher depuis la liste. Optimiste comme les cases de la
- * fiche : la coche répond au doigt et revient d'elle-même à la vérité de la
+ * Une case de la commande, cochée en un toucher. Optimiste comme les cases de
+ * la fiche : elle répond au doigt et revient d'elle-même à la vérité de la
  * base si l'écriture échoue.
  */
-function QuickCheck({
-  orderId,
-  field,
-  checked,
-  name,
-}: {
-  orderId: number;
-  field: "picked_up" | "returned";
-  checked: boolean;
-  name: string;
-}) {
+function useCheck(orderId: number, field: CheckField, checked: boolean, name: string) {
   const t = useTranslations();
   const [isPending, startTransition] = useTransition();
   const [optimistic, setOptimistic] = useOptimistic(checked);
@@ -189,9 +196,7 @@ function QuickCheck({
   // Écran resservi sans réseau : la coche en file se voit quand même.
   const inQueue = pendingCheck(useOutbox(), orderId, field);
   const shown = isPending ? optimistic : (queued ?? inQueue ?? optimistic);
-
-  const label = field === "picked_up" ? t("orders.pickedUp") : t("orders.returned");
-  const Icon = field === "picked_up" ? Plane : CircleCheck;
+  const label = t(CHECK_LABEL[field]);
 
   function toggle() {
     const next = !shown;
@@ -210,6 +215,43 @@ function QuickCheck({
     });
   }
 
+  return { shown, isPending, toggle, label };
+}
+
+const CHECK_LABEL = {
+  picked_up: "orders.pickedUp",
+  returned: "orders.returned",
+  verified: "orders.verified",
+} as const satisfies Record<CheckField, string>;
+
+const CHECK_ICON = { picked_up: Plane, returned: CircleCheck, verified: ShieldCheck } as const;
+
+function QuickCheck({
+  orderId,
+  field,
+  checked,
+  name,
+}: {
+  orderId: number;
+  field: "picked_up" | "returned";
+  checked: boolean;
+  name: string;
+}) {
+  return <CheckButton check={useCheck(orderId, field, checked, name)} field={field} name={name} />;
+}
+
+function CheckButton({
+  check,
+  field,
+  name,
+}: {
+  check: ReturnType<typeof useCheck>;
+  field: CheckField;
+  name: string;
+}) {
+  const { shown, isPending, toggle, label } = check;
+  const Icon = CHECK_ICON[field];
+
   return (
     <button
       type="button"
@@ -221,7 +263,9 @@ function QuickCheck({
       className={cn(
         "press me-2 flex h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full border px-3 text-sm",
         shown
-          ? "bg-primary text-primary-foreground border-transparent"
+          ? field === "verified"
+            ? "bg-destructive text-destructive-foreground border-transparent"
+            : "bg-primary text-primary-foreground border-transparent"
           : "border-border bg-card hover:border-gold-strong",
       )}
     >
@@ -282,7 +326,7 @@ function QuickCollect({
 }
 
 /** La valeur d'une coche encore en file pour cette commande, ou `null`. */
-function pendingCheck(items: OutboxItem[], orderId: number, field: "picked_up" | "returned"): boolean | null {
+function pendingCheck(items: OutboxItem[], orderId: number, field: CheckField): boolean | null {
   let value: boolean | null = null;
   for (const item of items) {
     const op = item.op;
@@ -299,16 +343,25 @@ export function OrderRowList({
   date,
   action,
   collect,
+  verify,
 }: {
   orders: Order[];
   date?: "event" | "return";
   action?: "picked_up" | "returned";
   collect?: boolean;
+  verify?: boolean;
 }) {
   return (
     <ul className="border-border bg-card overflow-hidden rounded-lg border">
       {orders.map((order) => (
-        <OrderListRow key={order.id} order={order} date={date} action={action} collect={collect} />
+        <OrderListRow
+          key={order.id}
+          order={order}
+          date={date}
+          action={action}
+          collect={collect}
+          verify={verify}
+        />
       ))}
     </ul>
   );
