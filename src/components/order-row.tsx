@@ -74,9 +74,11 @@ export function OrderListRow({
   return (
     <li
       className={cn(
-        "border-border flex items-center gap-1 border-b last:border-b-0",
+        "flex items-center gap-1 overflow-hidden rounded-lg border",
         // Vert : « c'est bon ». Le rouge reste réservé à l'argent dû ($).
-        isVerified && "bg-success-soft border-s-success border-s-4",
+        isVerified
+          ? "bg-success/20 border-success/40 border-s-success border-s-4"
+          : "border-border bg-card",
       )}
     >
       <Link
@@ -342,7 +344,7 @@ function pendingCheck(items: OutboxItem[], orderId: number, field: CheckField): 
   return value;
 }
 
-/** Le cadre d'une liste de lignes : une carte, des séparateurs fins. */
+/** Une liste de lignes : une carte par commande, espacées — chacune se lit à part. */
 export function OrderRowList({
   orders,
   date,
@@ -357,7 +359,7 @@ export function OrderRowList({
   verify?: boolean;
 }) {
   return (
-    <ul className="border-border bg-card overflow-hidden rounded-lg border">
+    <ul className="space-y-2">
       {orders.map((order) => (
         <OrderListRow
           key={order.id}
