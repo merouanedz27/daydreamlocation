@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { CircleCheck, Printer, ScanLine, Scissors, Trash2, Undo2, X } from "lucide-react";
+import { CircleCheck, Printer, ScanLine, Scissors, Shirt, Trash2, Undo2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { SelectBox } from "@/components/select-box";
@@ -14,6 +14,7 @@ import {
   hideAlterations,
   markAltered,
   markLabelsPrinted,
+  setAtTailor,
   undoAltered,
 } from "@/lib/actions/alterations";
 import { TicketActions } from "@/components/ticket-share";
@@ -72,7 +73,7 @@ export function AlterationScanButton({ className }: { className?: string }) {
 }
 
 /**
- * Onglets « Chez le tailleur » / « Taillées » — des liens, l'état est dans
+ * Onglets « À retoucher » / « Taillées » — des liens, l'état est dans
  * l'URL. Pour le tailleur, un filtre « Non taillé » / « Taillé aujourd'hui ».
  */
 export function AlterationTabs({
@@ -133,6 +134,9 @@ export function AlterationTabs({
  * « étiquette pas encore imprimée », réimpression, et l'annulation de
  * n'importe quel scan — le tailleur n'annule que les siens (`done_by_me`).
  *
+ * « Chez le tailleur », magasin seulement : la pièce lui a été remise, toute la
+ * carte passe en rouge. Le tailleur n'en voit rien.
+ *
  * Onglet « Taillées », magasin seulement : supprimer une pièce de la liste
  * (corbeille), ou plusieurs — appui long pour sélectionner, « tout
  * sélectionner », puis Supprimer. Toujours confirmé. La retouche reste sur la
@@ -155,6 +159,26 @@ export function AlterationList({
   /** Ce que la confirmation va supprimer — une pièce, ou la sélection. */
   const [removing, setRemoving] = useState<Alteration[] | null>(null);
   const today = todayIso();
+  const [, startTransition] = useTransition();
+  // Tenu ICI et non dans le bouton : la couleur de la carte suit le doigt.
+  const [touched, touch] = useOptimistic<Record<string, boolean>, { id: string; value: boolean }>(
+    {},
+    (current, { id, value }) => ({ ...current, [id]: value }),
+  );
+
+  function toggleAtTailor(item: Alteration, value: boolean) {
+    startTransition(async () => {
+      touch({ id: item.id, value });
+      try {
+        const result = await setAtTailor({ id: item.id, value, locale });
+        if (!result.ok) toast.error(tRoot(result.error));
+        else if (value) toast.success(t("atTailorToast", { customer: item.customer_name }));
+      } catch {
+        // Réseau coupé : la carte revient d'elle-même à l'état de la base.
+        toast.error(tRoot("errors.generic"));
+      }
+    });
+  }
 
   // Seules les pièces TAILLÉES, côté magasin, se suppriment de la liste.
   const removable = items.filter((i) => mode === "staff" && i.status === "taillee");
@@ -225,6 +249,8 @@ export function AlterationList({
           const isSelected = canRemove && selected.has(item.id);
           const left = daysBetween(today, item.event_date);
           const urgent = !done && left <= 2;
+          const atTailor =
+            mode === "staff" && !done && (touched[item.id] ?? Boolean(item.at_tailor_at));
           // Le nom de la pièce seul : la référence ne sert à rien au tailleur.
           const piece = item.model_name ?? "";
           return (
@@ -232,8 +258,10 @@ export function AlterationList({
               key={item.id}
               {...(canRemove ? hold(item) : {})}
               className={cn(
-                "bg-card rounded-lg border p-3",
-                urgent ? "border-warning" : "border-border",
+                "rounded-lg border p-3",
+                atTailor
+                  ? "bg-destructive/15 border-destructive/40 border-s-destructive border-s-4"
+                  : cn("bg-card", urgent ? "border-warning" : "border-border"),
                 // Pas de loupe ni de menu iOS sous le doigt qui appuie.
                 canRemove && "select-none [-webkit-touch-callout:none]",
                 isSelected && "border-primary ring-primary ring-2",
@@ -314,6 +342,23 @@ export function AlterationList({
                   </span>
                 )}
               </div>
+
+              {mode === "staff" && !done && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-pressed={atTailor}
+                  onClick={() => toggleAtTailor(item, !atTailor)}
+                  className={cn(
+                    "mt-2 h-11 w-full gap-1.5",
+                    atTailor &&
+                      "bg-destructive text-destructive-foreground hover:bg-destructive/90 hover:text-destructive-foreground dark:bg-destructive dark:hover:bg-destructive/90 border-transparent",
+                  )}
+                >
+                  <Shirt className="size-4" aria-hidden />
+                  {t("atTailor")}
+                </Button>
+              )}
 
               <div className={cn("mt-2 flex gap-2", selecting && "hidden")}>
                 {!done && (

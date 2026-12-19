@@ -117,6 +117,38 @@ export async function undoAltered(input: { id: string; locale: string }): Promis
 }
 
 /**
+ * « Chez le tailleur » : la pièce lui a été REMISE (ou, décoché, elle est
+ * encore au magasin). Un repère pour l'équipe, sans effet sur le statut.
+ * Seulement tant qu'elle est « à faire ».
+ */
+export async function setAtTailor(input: {
+  id: string;
+  value: boolean;
+  locale: string;
+}): Promise<AlterationResult> {
+  const locale = resolveLocale(input.locale);
+  const profile = await getProfile();
+  if (!profile || isTailor(profile)) return { ok: false, error: "errors.forbidden" };
+
+  const parsed = idSchema.safeParse(input.id);
+  if (!parsed.success) return { ok: false, error: "errors.generic" };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("line_alterations")
+    .update({ at_tailor_at: input.value === true ? new Date().toISOString() : null })
+    .eq("id", parsed.data)
+    .eq("status", "a_faire")
+    .select("id");
+  if (error) return { ok: false, error: "errors.generic" };
+
+  revalidate(locale);
+  // Taillée ou retirée entre-temps, depuis un autre téléphone.
+  if (!data?.length) return { ok: false, error: "alterations.errors.notPending" };
+  return { ok: true };
+}
+
+/**
  * Le magasin retire des pièces TAILLÉES de l'onglet « Taillées ». Pas une
  * suppression : la retouche reste sur la commande et son QR répond toujours.
  * Le tailleur ne le peut pas (et n'a de toute façon aucune policy).

@@ -45,7 +45,7 @@ export function ticketFields(
      */
     withRefs?: boolean;
     /** Colonnes affichées SANS la référence — la liste des commandes. */
-    hideRefs?: { costume?: boolean; shoes?: boolean };
+    hideRefs?: { costume?: boolean; shirt?: boolean; shoes?: boolean };
   },
 ): TicketFields {
   const draft = draftFromOrder(order, {
@@ -89,7 +89,7 @@ export function ticketFields(
     vestSize: vestSize || null,
     pantsSize: pantsSize || null,
     tailor: tailorSummary(draft.slots) || null,
-    shirt: piece(shirt),
+    shirt: piece(shirt, true, !hideRefs.shirt),
     jabador: piece(jabador),
     shoes: piece(shoes, true, !hideRefs.shoes),
     accessories: [accessory, ...others].map((s) => piece(s)).filter(Boolean).join(" · ") || null,

@@ -155,6 +155,17 @@ begin
   insert into test_results values ('10. une retouche par id', 'Client RET|Manches -2 cm|50',
     coalesce(v_text, 'NULL'), v_text = 'Client RET|Manches -2 cm|50');
 
+  -- 4b. « Chez le tailleur » : le magasin le pose, le tailleur non.
+  n := pg_temp.run_as(v_tail, format(
+    'update public.line_alterations set at_tailor_at = now() where id = %L', v_alt));
+  insert into test_results values ('10a. tailleur ne pose PAS « chez le tailleur »', '<= 0', n::text, n <= 0);
+  n := pg_temp.run_as(v_staff, format(
+    'update public.line_alterations set at_tailor_at = now() where id = %L', v_alt));
+  insert into test_results values ('10b. magasin pose « chez le tailleur »', '1', n::text, n = 1);
+  v_text := pg_temp.text_as(v_staff, format(
+    'select (at_tailor_at is not null)::text from public.list_alterations(''a_faire'') where id = %L', v_alt));
+  insert into test_results values ('10c. rendu par la liste', 'true', coalesce(v_text, 'NULL'), v_text = 'true');
+
   -- 5. Il la marque taillée, puis rescanne.
   v_text := pg_temp.text_as(v_tail, format(
     'select already_done::text from public.mark_altered(%L)', v_alt));
@@ -254,6 +265,9 @@ begin
   select string_agg(status, ',') into v_text from public.line_alterations where id = v_alt and order_line_id is not null;
   insert into test_results values ('16. modif meme note : garde id et statut', 'taillee', coalesce(v_text, 'NULL'), v_text = 'taillee');
 
+  select (at_tailor_at is not null)::text into v_text from public.line_alterations where id = v_alt;
+  insert into test_results values ('16a. modif meme note : garde « chez le tailleur »', 'true', coalesce(v_text, 'NULL'), v_text = 'true');
+
   -- 8. Note changée : à refaire.
   v_lines := jsonb_set(v_lines, '{0,alteration,note}', '"Manches -3 cm"');
   n := pg_temp.run_as(v_staff, format(
@@ -263,6 +277,18 @@ begin
   insert into test_results values ('17. note changee : a refaire', 'a_faire|null', coalesce(v_text, 'NULL'), v_text = 'a_faire|null');
   select coalesce(hidden_at::text, 'null') into v_text from public.line_alterations where id = v_alt;
   insert into test_results values ('17a. note changee : revient dans la liste', 'null', v_text, v_text = 'null');
+
+  select (at_tailor_at is null)::text into v_text from public.line_alterations where id = v_alt;
+  insert into test_results values ('17b. note changee apres la taille : a redonner', 'true', coalesce(v_text, 'NULL'), v_text = 'true');
+
+  -- 8b. Remise au tailleur, puis note changée AVANT la taille : elle y est toujours.
+  update public.line_alterations set at_tailor_at = now() where id = v_alt;
+  v_lines := jsonb_set(v_lines, '{0,alteration,note}', '"Manches -4 cm"');
+  n := pg_temp.run_as(v_staff, format(
+    'select public.update_order(%s, %L, null, (current_date + 10)::date, null, null, 0, 0, null, false, false, %L::jsonb)::int',
+    v_order, 'Client RET', v_lines));
+  select note || '|' || (at_tailor_at is not null)::text into v_text from public.line_alterations where id = v_alt;
+  insert into test_results values ('17c. note changee avant la taille : y reste', 'Manches -4 cm|true', coalesce(v_text, 'NULL'), v_text = 'Manches -4 cm|true');
 
   -- 9. Une retouche ajoutée sur la chemise, la veste décochée.
   v_lines := jsonb_build_array(

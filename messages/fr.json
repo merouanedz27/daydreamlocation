@@ -1228,7 +1228,7 @@
     },
     "tabs": {
       "label": "Retouches",
-      "pending": "Chez le tailleur",
+      "pending": "À retoucher",
       "done": "Taillées",
       "notDone": "Non taillé",
       "doneToday": "Taillé aujourd'hui"
@@ -1251,6 +1251,8 @@
     "markDone": "Marquer taillée",
     "reprint": "Étiquette",
     "undo": "Annuler",
+    "atTailor": "Chez le tailleur",
+    "atTailorToast": "Chez le tailleur ✓ — {customer}",
     "confirmTitle": "Cette pièce est-elle taillée ?",
     "confirmBody": "{customer} — {note}. L'administrateur sera prévenu par e-mail.",
     "undoTitle": "Remettre cette pièce à retoucher ?",
@@ -1264,13 +1266,14 @@
     "printNew": "{count, plural, one {Imprimer # nouvelle étiquette} other {Imprimer # nouvelles étiquettes}}",
     "printAll": "{count, plural, one {Imprimer l’étiquette (#)} other {Imprimer toutes les étiquettes (#)}}",
     "printOrderLabels": "Étiquettes retouche",
-    "emptyPending": "Aucune pièce chez le tailleur.",
+    "emptyPending": "Aucune pièce à retoucher.",
     "emptyDone": "Aucune pièce taillée ces {days} derniers jours.",
     "backToList": "Toutes les retouches",
     "labelsTitle": "Étiquettes retouche",
     "labelsHint": "{count, plural, one {# étiquette} other {# étiquettes}} — 10 par feuille 4 × 6. Découpez et collez chacune sur son vêtement.",
     "labelsEmpty": "Aucune étiquette à imprimer.",
     "errors": {
+      "notPending": "Cette pièce n'est plus à retoucher.",
       "noteRequired": "Dites au tailleur quoi faire.",
       "pantsRequired": "Choisissez le pantalon à retoucher.",
       "noteTooLong": "200 caractères au maximum.",
