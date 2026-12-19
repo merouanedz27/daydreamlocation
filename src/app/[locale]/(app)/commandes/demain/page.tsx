@@ -3,8 +3,10 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { PartyPopper } from "lucide-react";
 import { OrderRowList } from "@/components/order-row";
 import { RefreshOnNewDay } from "@/components/refresh-on-new-day";
+import { SortieDays } from "@/components/sortie-days";
 import { getOrdersByEventDate } from "@/lib/queries/orders-list";
-import { addDays, todayIso, type IsoDate } from "@/lib/rental-range";
+import { addDays, todayIso } from "@/lib/rental-range";
+import { SORTIE_TABS, parseSortieDay, type SortieTab } from "@/lib/sortie-day";
 import { formatLongDay, formatNumber } from "@/lib/format";
 import type { OrderRow } from "@/lib/orders-query";
 import type { Locale } from "@/i18n/routing";
@@ -17,22 +19,31 @@ export async function generateMetadata(props: {
   return { title: t("tomorrow") };
 }
 
+/** La consigne sous le titre : elle change selon l'onglet. */
+const HINTS = {
+  today: "calendar.todayHint",
+  tomorrow: "calendar.tomorrowHint",
+  afterTomorrow: "sortie.afterTomorrowHint",
+} as const satisfies Record<SortieTab, string>;
+
+/** Pas encore sortie : c'est elle qu'on attend. */
+const isWaiting = (o: OrderRow) => !o.picked_up && !o.returned;
+
 /**
- * « Demain Location » de son AppSheet, élargi à AUJOURD'HUI : les clients dont
- * le MARIAGE est aujourd'hui ou demain. Un client marié aujourd'hui qui n'est
- * pas encore passé ne doit pas sortir de la liste — c'est lui qu'on oublie.
- * Un simple filtre, pas un second calendrier : le lendemain, la liste a
- * changé d'elle-même.
+ * « Demain Location » de son AppSheet, un onglet par jour : les clients dont le
+ * MARIAGE est aujourd'hui, demain, après-demain, ou un jour choisi. On ouvre sur
+ * AUJOURD'HUI : un client marié aujourd'hui qui n'est pas encore passé est
+ * celui qu'on oublie.
  *
  * Le bouton ✈ de chaque ligne valide la sortie en un toucher ; « Vérifié »
- * marque la commande contrôlée, et la ligne passe en rouge.
+ * marque la commande contrôlée, et la ligne passe en vert.
  */
-export default async function TomorrowPage({
+export default async function SortiePage({
   params,
   searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; jour?: string }>;
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
@@ -40,93 +51,61 @@ export default async function TomorrowPage({
   const t = await getTranslations();
 
   const today = todayIso();
-  const tomorrow = addDays(today, 1);
-  const { q = "" } = await searchParams;
+  const { q = "", jour } = await searchParams;
+  const day = parseSortieDay(jour, today);
+  const tab = SORTIE_TABS.find((s) => addDays(today, s.offset) === day);
 
-  const orders = await getOrdersByEventDate(today, tomorrow, q);
-  // Aujourd'hui : les tenues pas encore sorties d'abord, ce sont les urgentes.
-  const todayOrders = orders
-    .filter((o) => o.event_date === today)
-    .sort((a, b) => Number(a.picked_up) - Number(b.picked_up));
-  const tomorrowOrders = orders.filter((o) => o.event_date === tomorrow);
-  const empty = q ? t("search.noMatch", { q }) : t("calendar.dayEmpty");
+  // Les trois jours d'onglet viennent toujours : leurs compteurs en dépendent.
+  const [tabOrders, otherOrders] = await Promise.all([
+    getOrdersByEventDate(today, addDays(today, 2), q),
+    tab ? null : getOrdersByEventDate(day, day, q),
+  ]);
+
+  const waitingOn = (offset: number) =>
+    tabOrders.filter((o) => o.event_date === addDays(today, offset) && isWaiting(o)).length;
+
+  // Les tenues pas encore sorties d'abord : ce sont elles qu'on prépare.
+  const orders = (otherOrders ?? tabOrders.filter((o) => o.event_date === day)).sort(
+    (a, b) => Number(isWaiting(b)) - Number(isWaiting(a)),
+  );
 
   return (
     <div>
       <RefreshOnNewDay day={today} />
 
-      <div className="text-center">
-        <h1 className="truncate text-xl">{t("nav.tomorrow")}</h1>
-        <p className="text-muted-foreground text-sm">
-          {t("calendar.count", { count: orders.length, n: formatNumber(orders.length, l) })}
-        </p>
-      </div>
+      <h1 className="truncate text-center text-xl">{t("nav.tomorrow")}</h1>
 
-      {orders.length ? (
-        <>
-          <DaySection
-            title={t("orders.today")}
-            day={today}
-            hint={t("calendar.todayHint")}
-            orders={todayOrders}
-            empty={empty}
-            locale={l}
-          />
-          <DaySection
-            title={t("orders.tomorrow")}
-            day={tomorrow}
-            hint={t("calendar.tomorrowHint")}
-            orders={tomorrowOrders}
-            empty={empty}
-            locale={l}
-          />
-        </>
-      ) : (
-        <div className="border-border mt-4 flex flex-col items-center rounded-lg border border-dashed px-6 py-14 text-center">
-          <PartyPopper className="text-muted-foreground size-8" aria-hidden />
-          <p className="text-muted-foreground mt-3 text-sm">{empty}</p>
-        </div>
-      )}
-    </div>
-  );
-}
+      <SortieDays
+        day={day}
+        today={today}
+        remaining={{ today: waitingOn(0), tomorrow: waitingOn(1), afterTomorrow: waitingOn(2) }}
+        q={q}
+      />
 
-async function DaySection({
-  title,
-  day,
-  hint,
-  orders,
-  empty,
-  locale,
-}: {
-  title: string;
-  day: IsoDate;
-  hint: string;
-  orders: OrderRow[];
-  empty: string;
-  locale: Locale;
-}) {
-  const t = await getTranslations();
-  return (
-    <section className="mt-6">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-base font-semibold">{title}</h2>
-        <p className="text-muted-foreground tabular truncate text-xs">
-          {formatLongDay(day, locale)} ·{" "}
-          {t("calendar.count", { count: orders.length, n: formatNumber(orders.length, locale) })}
-        </p>
-      </div>
-      <p className="text-muted-foreground mt-1 text-xs">{hint}</p>
-
-      <div className="mt-2">
-        {orders.length ? (
-          <OrderRowList orders={orders} action="picked_up" collect verify />
-        ) : (
-          <p className="border-border text-muted-foreground rounded-lg border border-dashed px-4 py-5 text-center text-sm">
-            {empty}
+      <section className="mt-2">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-base font-semibold first-letter:uppercase">{formatLongDay(day, l)}</h2>
+          <p className="text-muted-foreground tabular shrink-0 text-xs">
+            {t("calendar.count", { count: orders.length, n: formatNumber(orders.length, l) })}
           </p>
+        </div>
+        <p className="text-muted-foreground mt-1 text-xs">
+          {t(tab ? HINTS[tab.key] : "sortie.otherDayHint")}
+        </p>
+
+        {orders.length ? (
+          <div className="mt-3">
+            <OrderRowList orders={orders} action="picked_up" collect verify />
+          </div>
+        ) : (
+          <div className="border-border mt-4 flex flex-col items-center rounded-lg border border-dashed px-6 py-14 text-center">
+            <PartyPopper className="text-muted-foreground size-8" aria-hidden />
+            <p className="text-muted-foreground mt-3 text-sm">
+              {q ? t("search.noMatch", { q }) : t("calendar.dayEmpty")}
+            </p>
+          </div>
         )}
-      </div>
-    </section>
+      </section>
+    </div>
   );
 }

@@ -32,6 +32,8 @@ export async function GET(request: NextRequest) {
   const pages = [
     "/commandes",
     "/commandes/demain",
+    "/commandes/demain?jour=demain",
+    "/commandes/demain?jour=apres-demain",
     "/commandes/pas-rentres",
     "/commandes/impayes",
     "/commandes/nouvelle",

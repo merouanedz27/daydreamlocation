@@ -373,7 +373,7 @@ export async function sendTomorrowDigest(day: string): Promise<number> {
         title: t("daily.title", { date }),
         intro: custom(own.intro, values, t("daily.intro", { count: orders.length })),
         body,
-        links: [[t("openTomorrow"), `${appUrl()}/${r.email_locale}/commandes/demain`]],
+        links: [[t("openTomorrow"), `${appUrl()}/${r.email_locale}/commandes/demain?jour=demain`]],
         footer: t("footer"),
       });
       return { to: r.email, subject, html, text };

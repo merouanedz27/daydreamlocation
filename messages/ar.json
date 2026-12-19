@@ -913,6 +913,16 @@
     "saveName": "حفظ",
     "nameChanged": "تم تحديث الاسم."
   },
+  "sortie": {
+    "days": "يوم الخروج",
+    "today": "اليوم",
+    "tomorrow": "غدًا",
+    "afterTomorrow": "بعد غد",
+    "pickDay": "اختيار يوم آخر",
+    "remaining": "{n} للخروج",
+    "afterTomorrowHint": "أعراس بعد غد: جهّزوا هذه الملابس، يأخذها الزبائن غدًا.",
+    "otherDayHint": "أعراس ذلك اليوم. المس ✈ عند خروج الطقم."
+  },
   "calendar": {
     "day": "يوم",
     "week": "أسبوع",

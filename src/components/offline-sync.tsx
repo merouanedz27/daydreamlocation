@@ -34,6 +34,8 @@ const CURRENT_MAX_AGE_MS = 10 * 60_000;
 const LISTS_AFTER_SEND = [
   "/commandes",
   "/commandes/demain",
+  "/commandes/demain?jour=demain",
+  "/commandes/demain?jour=apres-demain",
   "/commandes/pas-rentres",
   "/commandes/impayes",
 ];

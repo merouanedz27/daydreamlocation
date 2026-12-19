@@ -913,6 +913,16 @@
     "saveName": "Enregistrer",
     "nameChanged": "Nom mis à jour."
   },
+  "sortie": {
+    "days": "Jour des sorties",
+    "today": "Aujourd'hui",
+    "tomorrow": "Demain",
+    "afterTomorrow": "Après-demain",
+    "pickDay": "Choisir un autre jour",
+    "remaining": "{n} à sortir",
+    "afterTomorrowHint": "Mariages d'après-demain : préparez ces tenues, les clients les retirent demain.",
+    "otherDayHint": "Mariages de ce jour-là. Touchez ✈ quand la tenue sort."
+  },
   "calendar": {
     "day": "Jour",
     "week": "Semaine",

@@ -60,7 +60,7 @@ export function notificationHref(kind: string, orderId: number | null, payload: 
   if (orderId) return `/commandes/${orderId}`;
   if (kind === "daily_summary") {
     const values = payloadValues(payload);
-    return Number(values.tomorrow) > 0 ? "/commandes/demain" : "/commandes/pas-rentres";
+    return Number(values.tomorrow) > 0 ? "/commandes/demain?jour=demain" : "/commandes/pas-rentres";
   }
   return "/commandes";
 }

@@ -8,7 +8,7 @@ import { arDZ, fr } from "react-day-picker/locale";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDayMonth } from "@/lib/format";
 import type { IsoDate } from "@/lib/rental-range";
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/i18n/routing";
@@ -60,6 +60,9 @@ export function DatePicker({
   invalid,
   disabledDays,
   className,
+  compact,
+  label,
+  showValue = true,
 }: {
   id?: string;
   value: IsoDate | "";
@@ -71,6 +74,11 @@ export function DatePicker({
   /** Jours non sélectionnables, par exemple un retour avant le retrait. */
   disabledDays?: Matcher | Matcher[];
   className?: string;
+  /** Petit bouton : l'icône, et `jj/MM` dessous si `showValue`. */
+  compact?: boolean;
+  /** Nom accessible — indispensable en `compact`, où le bouton n'a pas de libellé. */
+  label?: string;
+  showValue?: boolean;
 }) {
   const { locale } = useParams<{ locale: Locale }>();
   const [open, setOpen] = useState(false);
@@ -86,10 +94,21 @@ export function DatePicker({
           variant="outline"
           disabled={disabled}
           aria-invalid={invalid || undefined}
-          className={cn("h-12 w-full justify-start text-base font-normal", className)}
+          aria-label={
+            label && compact && showValue && value ? `${label} — ${formatDate(value, locale)}` : label
+          }
+          className={cn(
+            compact
+              ? "flex-col justify-center gap-0.5 font-normal"
+              : "h-12 w-full justify-start text-base font-normal",
+            className,
+          )}
         >
           <CalendarDays className="text-muted-foreground size-4" aria-hidden />
-          {value ? (
+          {compact ? (
+            showValue &&
+            value && <span className="tabular text-xs">{formatDayMonth(value, locale)}</span>
+          ) : value ? (
             <span className="tabular">{formatDate(value, locale)}</span>
           ) : (
             <span className="text-muted-foreground">{placeholder}</span>
