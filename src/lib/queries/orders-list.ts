@@ -85,9 +85,9 @@ export async function getOrdersTable(
     );
 
   // Mêmes filtres que l'export Excel : voir `ordersFilters`.
-  const { search, status, from, to } = ordersFilters(query, pieceIds);
+  const { search, statuses, from, to } = ordersFilters(query, pieceIds);
   if (search) request = request.or(search);
-  if (status) request = request.eq("status", status);
+  request = request.in("status", [...statuses]);
   if (from) request = request.gte("event_date", from);
   if (to) request = request.lte("event_date", to);
 

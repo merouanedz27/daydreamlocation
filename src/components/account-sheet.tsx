@@ -7,6 +7,7 @@ import {
   CalendarDays,
   Download,
   HandCoins,
+  History,
   KeyRound,
   LayoutGrid,
   WashingMachine,
@@ -90,6 +91,7 @@ export function AccountSheet({
   }[] = [
     // Les frais ont cédé leur onglet à « En attente » : toute l'équipe en saisit.
     { href: "/frais", icon: Receipt, label: t("nav.frais") },
+    { href: "/commandes/historique", icon: History, label: t("nav.history") },
     { href: "/commandes/calendrier", icon: CalendarDays, label: t("nav.calendar") },
     { href: "/stock", icon: LayoutGrid, label: t("nav.stock") },
     { href: "/pressing", icon: WashingMachine, label: t("nav.pressing") },

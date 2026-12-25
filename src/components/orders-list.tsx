@@ -10,6 +10,7 @@ import {
   CalendarPlus,
   Check,
   CircleCheck,
+  History,
   Plane,
   Plus,
   Printer,
@@ -30,11 +31,14 @@ import {
   DONE_NAME_CLASS,
   ORDERS_PARAM_KEYS,
   ROW_TONE_CLASS,
+  SCOPE_STATUSES,
   SORTABLE,
   STATUS_BADGE_CLASS,
   isOrderDone,
   orderTone,
+  type OrderStatus,
   type OrderTableRow,
+  type OrdersScope,
   type SortKey,
 } from "@/lib/orders-query";
 import { formatDate, formatNumber } from "@/lib/format";
@@ -149,12 +153,15 @@ export function OrdersList({
   sort,
   ascending,
   isOwner,
+  scope,
 }: {
   initialRows: OrderTableRow[];
   total: number;
   sort: SortKey;
   ascending: boolean;
   isOwner: boolean;
+  /** L'écran : « Commandes » ou « Historique ». Une ligne qui n'en relève plus le quitte. */
+  scope: OrdersScope;
 }) {
   const t = useTranslations();
   const router = useRouter();
@@ -166,14 +173,14 @@ export function OrdersList({
   const [loading, setLoading] = useState(false);
   /** Le serveur n'a plus rien rendu (commandes supprimées entre-temps). */
   const [exhausted, setExhausted] = useState(false);
-  /** Commandes supprimées depuis ce tableau : le total affiché les retire. */
-  const [removed, setRemoved] = useState(0);
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, startTransition] = useTransition();
   const scroller = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
-  const shownTotal = Math.max(total - removed, rows.length);
+  // Chaque geste (case, suppression) revalide la page : `total` revient à jour du
+  // serveur. Y retirer en plus les lignes parties les compterait deux fois.
+  const shownTotal = Math.max(total, rows.length);
   const done = exhausted || rows.length >= shownTotal;
   const columns = isOwner ? COLUMNS : COLUMNS.filter((c) => !OWNER_ONLY.includes(c));
 
@@ -190,7 +197,7 @@ export function OrdersList({
         if (busy || !entries[0]?.isIntersecting) return;
         busy = true;
         setLoading(true);
-        const more = await loadMoreOrders(filters, rows.length);
+        const more = await loadMoreOrders(filters, rows.length, scope);
         if (!more.length) setExhausted(true);
         // Pas de doublon si une commande a été créée entre deux tranches.
         setRows((current) => {
@@ -203,7 +210,7 @@ export function OrdersList({
     );
     observer.observe(sentinel.current);
     return () => observer.disconnect();
-  }, [done, rows.length, params]);
+  }, [done, rows.length, params, scope]);
 
   const searched = params.get("q")?.trim() ?? "";
 
@@ -231,7 +238,7 @@ export function OrdersList({
     return () => cancelAnimationFrame(frame);
   }, [searched]);
 
-  const hasFilters = Boolean(params.get("q") || params.get("statut"));
+  const hasFilters = ["q", "statut", "du", "au"].some((key) => params.get(key));
 
   /**
    * La sélection ne porte que sur les lignes CHARGÉES : « tout sélectionner »
@@ -295,11 +302,66 @@ export function OrdersList({
   function applyRows(changed: Extract<BulkResult, { ok: true }>["rows"]) {
     const byId = new Map(changed.map((r) => [r.id, r]));
     setRows((current) =>
-      current.map((row) => {
-        const fresh = byId.get(row.id);
-        return fresh ? { ...row, ...fresh } : row;
-      }),
+      current
+        .map((row) => {
+          const fresh = byId.get(row.id);
+          return fresh ? { ...row, ...fresh } : row;
+        })
+        .filter((row) => !byId.has(row.id) || inScope(row.status)),
     );
+  }
+
+  function inScope(status: string) {
+    return SCOPE_STATUSES[scope].includes(status as OrderStatus);
+  }
+
+  /**
+   * Les commandes qui viennent de changer d'écran (« Retour validé » coché ici,
+   * décoché dans l'historique) : on dit où elles sont parties, avec « Annuler »
+   * pour le doigt qui s'est trompé de ligne. Rend `false` si aucune n'est partie.
+   */
+  function announceMoved(
+    changed: Extract<BulkResult, { ok: true }>["rows"],
+    field: "picked_up" | "returned",
+    value: boolean,
+  ): boolean {
+    const leftIds = new Set(changed.filter((r) => !inScope(r.status)).map((r) => r.id));
+    // La ligne telle qu'elle était, et sa place, pour l'y remettre.
+    const left = rows.map((row, index) => ({ row, index })).filter(({ row }) => leftIds.has(row.id));
+    if (!left.length) return false;
+
+    toast.success(
+      t(scope === "actives" ? "orders.movedToHistory" : "orders.movedToOrders", {
+        count: left.length,
+        n: formatNumber(left.length, locale),
+        name: left[0].row.customer_name,
+      }),
+      {
+        duration: 8000,
+        action: {
+          label: t("common.cancel"),
+          onClick: () =>
+            startTransition(async () => {
+              const result = await setOrdersChecks(checksData([...leftIds], field, !value));
+              if (!result.ok) {
+                toast.error(t(result.error));
+                return;
+              }
+              const byId = new Map(result.rows.map((r) => [r.id, r]));
+              setRows((current) => {
+                const next = [...current];
+                for (const { row, index } of left) {
+                  const fresh = byId.get(row.id);
+                  if (!fresh || !inScope(fresh.status) || next.some((r) => r.id === row.id)) continue;
+                  next.splice(Math.min(index, next.length), 0, { ...row, ...fresh });
+                }
+                return next;
+              });
+            }),
+        },
+      },
+    );
+    return true;
   }
 
   function checksData(ids: number[], field: "picked_up" | "returned", value: boolean) {
@@ -323,13 +385,15 @@ export function OrdersList({
       }
       applyRows(result.rows);
       setSelected(new Set());
-      toast.success(
-        t("orders.bulkChecked", {
-          label,
-          count: result.rows.length,
-          n: formatNumber(result.rows.length, locale),
-        }),
-      );
+      if (!announceMoved(result.rows, field, true)) {
+        toast.success(
+          t("orders.bulkChecked", {
+            label,
+            count: result.rows.length,
+            n: formatNumber(result.rows.length, locale),
+          }),
+        );
+      }
       if (result.rows.length < ids.length) toast.info(t("orders.bulkSkipped"));
     });
   }
@@ -351,6 +415,7 @@ export function OrdersList({
       const result = await setOrdersChecks(checksData([order.id], field, next));
       if (result.ok && result.rows.length) {
         applyRows(result.rows);
+        announceMoved(result.rows, field, next);
         return;
       }
       setRows((current) => current.map((r) => (r.id === order.id ? { ...r, ...before } : r)));
@@ -366,14 +431,17 @@ export function OrdersList({
       .map((r) => `${r.customer_name} (${r.order_no})`)
       .join(", ") + (selectedRows.length > NAMES_SHOWN ? "…" : "");
 
-  if (!rows.length) {
+  // Toutes les lignes chargées sont parties mais il en reste en base : on garde
+  // le tableau, son repère de bas de liste va chercher la suite.
+  if (!rows.length && done) {
+    const EmptyIcon = scope === "historique" ? History : CalendarPlus;
     return (
       <div className="border-border mt-6 flex flex-col items-center rounded-lg border border-dashed px-6 py-16 text-center">
-        <CalendarPlus className="text-muted-foreground size-8" aria-hidden />
+        <EmptyIcon className="text-muted-foreground size-8" aria-hidden />
         <p className="text-muted-foreground mt-4 text-sm">
-          {hasFilters ? t("orders.noMatch") : t("common.empty")}
+          {hasFilters ? t("orders.noMatch") : t(scope === "historique" ? "orders.historyEmpty" : "common.empty")}
         </p>
-        {!hasFilters && (
+        {!hasFilters && scope === "actives" && (
           <Button asChild className="mt-6">
             <Link href="/commandes/nouvelle">
               <Plus className="size-4" aria-hidden />
@@ -616,7 +684,6 @@ export function OrdersList({
             if (!result.ok) return result;
             const gone = new Set(result.rows.map((r) => r.id));
             setRows((current) => current.filter((r) => !gone.has(r.id)));
-            setRemoved((n) => n + gone.size);
             setSelected(new Set());
             toast.success(
               t("orders.deletedMany", {

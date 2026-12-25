@@ -7,6 +7,7 @@ export const STATIC_ROUTES = [
   "/fr/commandes/calendrier",
   "/fr/commandes/demain",
   "/fr/commandes/impayes",
+  "/fr/commandes/historique",
   "/fr/commandes/pas-rentres",
   "/fr/stock",
   "/fr/stock/nouveau",

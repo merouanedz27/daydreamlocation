@@ -38,6 +38,7 @@ const LISTS_AFTER_SEND = [
   "/commandes/demain?jour=apres-demain",
   "/commandes/pas-rentres",
   "/commandes/impayes",
+  "/commandes/historique",
 ];
 
 /**

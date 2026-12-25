@@ -4,6 +4,7 @@
     "tagline": "تسيير كراء البدلات"
   },
   "nav": {
+    "history": "السجل",
     "orders": "الطلبيات",
     "stock": "المخزون",
     "new": "جديدة",
@@ -146,6 +147,11 @@
     "dateTomorrow": "غدًا",
     "dateWeek": "هذا الأسبوع",
     "dateMonth": "هذا الشهر",
+    "dateLastMonth": "الشهر الماضي",
+    "searchHistory": "البحث أيضًا في السجل",
+    "historyEmpty": "لا توجد طلبيات منتهية أو ملغاة حاليًا.",
+    "movedToHistory": "{count, plural, one {انتقلت طلبية {name} إلى السجل} two {انتقلت طلبيتان إلى السجل} few {انتقلت {n} طلبيات إلى السجل} other {انتقلت {n} طلبية إلى السجل}}",
+    "movedToOrders": "{count, plural, one {عادت طلبية {name} إلى الطلبيات} two {عادت طلبيتان إلى قائمة الطلبيات} few {عادت {n} طلبيات إلى قائمة الطلبيات} other {عادت {n} طلبية إلى قائمة الطلبيات}}",
     "dateRange": "تواريخ…",
     "dateApply": "تطبيق",
     "dateSince": "ابتداءً من {date}",

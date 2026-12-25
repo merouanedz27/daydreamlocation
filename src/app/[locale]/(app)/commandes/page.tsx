@@ -1,13 +1,20 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { ClipboardCheck, Download, Plus, ScanLine } from "lucide-react";
+import { ClipboardCheck, Download, History, Plus, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Link } from "@/i18n/navigation";
+import { Link, redirectTo } from "@/i18n/navigation";
+import type { Locale } from "@/i18n/routing";
 import { OrdersFilters } from "@/components/orders-filters";
 import { OrdersList } from "@/components/orders-list";
 import { getOrdersTable } from "@/lib/queries/orders-list";
 import { getProfile, isOwner } from "@/lib/auth";
-import { ORDERS_PARAM_KEYS, parseOrdersQuery, type OrdersParams } from "@/lib/orders-query";
+import {
+  ORDERS_PARAM_KEYS,
+  SCOPE_STATUSES,
+  parseOrdersQuery,
+  type OrderStatus,
+  type OrdersParams,
+} from "@/lib/orders-query";
 
 export async function generateMetadata(props: {
   params: Promise<{ locale: string }>;
@@ -17,6 +24,10 @@ export async function generateMetadata(props: {
   return { title: t("title") };
 }
 
+/**
+ * Les commandes À FAIRE : réservées et en cours. Revenues, vendues ou annulées,
+ * elles passent dans `/commandes/historique`.
+ */
 export default async function OrdersPage({
   params,
   searchParams,
@@ -34,7 +45,16 @@ export default async function OrdersPage({
   // inconnue retombe sur la valeur par défaut plutôt que de produire une
   // erreur — un lien mal recopié ne doit pas casser l'écran.
   const raw = await searchParams;
-  const query = parseOrdersQuery(raw);
+
+  // Un ancien lien vers les retournées ou les annulées mène à leur nouvel écran.
+  if (SCOPE_STATUSES.historique.includes(raw.statut as OrderStatus)) {
+    const moved = new URLSearchParams();
+    for (const key of ORDERS_PARAM_KEYS) {
+      if (raw[key]) moved.set(key, raw[key]);
+    }
+    redirectTo(`/commandes/historique?${moved}`, locale as Locale);
+  }
+  const query = parseOrdersQuery(raw, "actives");
 
   // L'export reprend les filtres AFFICHÉS (recherche, statut, dates, tri) : le fichier
   // contient tout le résultat filtré, pas seulement les lignes déjà chargées.
@@ -86,7 +106,19 @@ export default async function OrdersPage({
         </Button>
       </div>
 
-      <OrdersFilters />
+      <OrdersFilters scope="actives" />
+
+      {/* Un ancien client n'est plus dans cette liste : la même recherche, un
+          toucher plus loin. */}
+      {query.q && (
+        <Link
+          href={`/commandes/historique?q=${encodeURIComponent(query.q)}`}
+          className="text-muted-foreground hover:text-foreground mt-2 inline-flex min-h-11 items-center gap-2 text-sm underline underline-offset-4"
+        >
+          <History className="size-4 shrink-0" aria-hidden />
+          {t("orders.searchHistory")}
+        </Link>
+      )}
 
       <OrdersList
         key={listKey}
@@ -95,6 +127,7 @@ export default async function OrdersPage({
         sort={query.sort}
         ascending={query.ascending}
         isOwner={isOwner(profile)}
+        scope="actives"
       />
     </div>
   );

@@ -165,11 +165,11 @@ export default async function OrderPage({
   return (
     <div>
       <Link
-        href="/commandes"
+        href={closed ? "/commandes/historique" : "/commandes"}
         className="text-muted-foreground hover:text-foreground -ms-2 mb-4 inline-flex min-h-11 items-center gap-1 px-2 text-sm"
       >
         <ChevronLeft className="size-4 rtl:-scale-x-100" aria-hidden />
-        {t("orders.title")}
+        {t(closed ? "nav.history" : "orders.title")}
       </Link>
 
       <div className="flex items-start justify-between gap-3">

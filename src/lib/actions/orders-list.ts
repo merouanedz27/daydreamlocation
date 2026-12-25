@@ -1,7 +1,12 @@
 "use server";
 
 import { getProfile } from "@/lib/auth";
-import { parseOrdersQuery, type OrderTableRow, type OrdersParams } from "@/lib/orders-query";
+import {
+  parseOrdersQuery,
+  type OrderTableRow,
+  type OrdersParams,
+  type OrdersScope,
+} from "@/lib/orders-query";
 import { getOrdersTable } from "@/lib/queries/orders-list";
 
 /**
@@ -14,11 +19,14 @@ import { getOrdersTable } from "@/lib/queries/orders-list";
 export async function loadMoreOrders(
   params: OrdersParams,
   offset: number,
+  scope: OrdersScope,
 ): Promise<OrderTableRow[]> {
   const profile = await getProfile();
   if (!profile) return [];
   if (!Number.isInteger(offset) || offset < 0) return [];
 
-  const { rows } = await getOrdersTable(parseOrdersQuery(params), offset);
+  // L'argument vient du navigateur : toute autre valeur retombe sur « Commandes ».
+  const safeScope = scope === "historique" ? "historique" : "actives";
+  const { rows } = await getOrdersTable(parseOrdersQuery(params, safeScope), offset);
   return rows;
 }

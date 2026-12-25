@@ -113,7 +113,8 @@ Skills globaux utiles : `dataviz` (tableau de bord), `security-review` (audit RL
 
 ```
 src/app/[locale]/(auth)/login
-src/app/[locale]/(app)/commandes            liste, recherche, filtres
+src/app/[locale]/(app)/commandes            réservées + en cours : liste, recherche, filtres
+src/app/[locale]/(app)/commandes/historique retournées (et vendues) + annulées, même tableau, toute l'équipe
 src/app/[locale]/(app)/commandes/nouvelle   saisie rapide (une ligne d'AppSheet)
 src/app/[locale]/(app)/commandes/calendrier jour / semaine / mois, sur la date de l'événement
 src/app/[locale]/(app)/commandes/demain     événements du lendemain, ✈ en un toucher

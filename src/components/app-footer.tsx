@@ -38,6 +38,7 @@ export async function AppFooter({
   // création qui n'y tiennent pas. Toutes existent : voir `src/app/[locale]/(app)`.
   const links = [
     { href: "/commandes", label: t("nav.orders") },
+    { href: "/commandes/historique", label: t("nav.history") },
     { href: "/commandes/nouvelle", label: t("orders.new") },
     { href: "/commandes/vente", label: t("orders.sale.nav") },
     { href: "/stock", label: t("nav.stock") },

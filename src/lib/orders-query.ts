@@ -38,6 +38,18 @@ export type SortKey = keyof typeof SORTABLE;
 export const STATUSES = ["reservee", "en_cours", "retournee", "annulee"] as const;
 export type OrderStatus = (typeof STATUSES)[number];
 
+/**
+ * Le tableau des commandes a DEUX écrans : « Commandes » (ce qui reste à faire)
+ * et « Historique » (ce qui est revenu, vendu ou annulé). Chaque statut
+ * n'appartient qu'à un seul : aucune commande ne se perd entre les deux.
+ */
+export type OrdersScope = "actives" | "historique";
+
+export const SCOPE_STATUSES: Record<OrdersScope, readonly OrderStatus[]> = {
+  actives: ["reservee", "en_cours"],
+  historique: ["retournee", "annulee"],
+};
+
 export type OrderRow = {
   id: number;
   order_no: string;
@@ -95,7 +107,8 @@ export type OrderTableRow = OrderRow & {
 
 export type OrdersQuery = {
   q: string;
-  status: OrderStatus | null;
+  /** Les statuts à montrer : celui de la puce choisie, sinon tous ceux de l'écran. */
+  statuses: readonly OrderStatus[];
   sort: SortKey;
   ascending: boolean;
   /** Bornes INCLUSES sur la date de l'ÉVÉNEMENT (`du` / `au` dans l'URL). */
@@ -124,8 +137,12 @@ function isoDay(value: string | undefined): string | null {
   return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== value ? null : value;
 }
 
-/** Normalise les paramètres d'URL : tout ce qui est inconnu est ignoré. */
-export function parseOrdersQuery(params: OrdersParams): OrdersQuery {
+/**
+ * Normalise les paramètres d'URL : tout ce qui est inconnu est ignoré — y
+ * compris un statut qui n'appartient pas à l'écran (`scope`).
+ */
+export function parseOrdersQuery(params: OrdersParams, scope: OrdersScope): OrdersQuery {
+  const inScope = SCOPE_STATUSES[scope];
   const sort = (params.tri && params.tri in SORTABLE ? params.tri : "event_date") as SortKey;
   let from = isoDay(params.du);
   let to = isoDay(params.au);
@@ -134,9 +151,9 @@ export function parseOrdersQuery(params: OrdersParams): OrdersQuery {
 
   return {
     q: (params.q ?? "").trim().slice(0, 80),
-    status: STATUSES.includes(params.statut as OrderStatus)
-      ? (params.statut as OrderStatus)
-      : null,
+    statuses: inScope.includes(params.statut as OrderStatus)
+      ? [params.statut as OrderStatus]
+      : inScope,
     sort,
     // Les dates et les montants intéressent d'abord du plus grand au plus
     // petit ; les noms, eux, se lisent de A à Z.
@@ -167,14 +184,14 @@ export function ordersFilters(
 ): {
   /** Argument de `.or(...)`, ou `null` sans recherche. */
   search: string | null;
-  status: OrderStatus | null;
+  statuses: readonly OrderStatus[];
   /** Date de l'événement, bornes incluses. */
   from: string | null;
   to: string | null;
 } {
   return {
     search: orderSearchFilter(query.q, pieceOrderIds),
-    status: query.status,
+    statuses: query.statuses,
     from: query.from,
     to: query.to,
   };

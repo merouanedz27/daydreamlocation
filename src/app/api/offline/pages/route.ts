@@ -36,6 +36,7 @@ export async function GET(request: NextRequest) {
     "/commandes/demain?jour=apres-demain",
     "/commandes/pas-rentres",
     "/commandes/impayes",
+    "/commandes/historique",
     "/commandes/nouvelle",
     "/commandes/en-attente",
     "/commandes/vente",

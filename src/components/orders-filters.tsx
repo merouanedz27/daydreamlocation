@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { CALENDAR_LOCALE, toCalendarDate, toIso } from "@/components/date-picker";
-import { FILTER_CHIP_CLASS, STATUSES, STATUS_TONE } from "@/lib/orders-query";
+import { FILTER_CHIP_CLASS, SCOPE_STATUSES, STATUS_TONE, type OrdersScope } from "@/lib/orders-query";
 import { formatDayMonth } from "@/lib/format";
 import { addDays, startOfWeek, todayIso } from "@/lib/rental-range";
 import { cn } from "@/lib/utils";
@@ -23,7 +23,7 @@ const STATUS_KEYS: Record<string, string> = {
   annulee: "cancelled",
 };
 
-type DatePreset = "today" | "tomorrow" | "week" | "month";
+type DatePreset = "today" | "tomorrow" | "week" | "month" | "lastMonth";
 
 /** Les périodes toutes faites, sur la date de l'ÉVÉNEMENT, bornes incluses. */
 function presetRange(preset: DatePreset, locale: Locale): { du: string; au: string } {
@@ -38,15 +38,26 @@ function presetRange(preset: DatePreset, locale: Locale): { du: string; au: stri
     return { du: from, au: addDays(from, 6) };
   }
   const first = `${today.slice(0, 8)}01`;
+  if (preset === "lastMonth") {
+    const lastDay = addDays(first, -1);
+    return { du: `${lastDay.slice(0, 8)}01`, au: lastDay };
+  }
   return { du: first, au: addDays(`${addDays(first, 32).slice(0, 8)}01`, -1) };
 }
 
-const DATE_PRESETS: { key: DatePreset; label: string }[] = [
-  { key: "today", label: "orders.dateToday" },
-  { key: "tomorrow", label: "orders.dateTomorrow" },
-  { key: "week", label: "orders.dateWeek" },
-  { key: "month", label: "orders.dateMonth" },
-];
+const PRESET_LABELS: Record<DatePreset, string> = {
+  today: "orders.dateToday",
+  tomorrow: "orders.dateTomorrow",
+  week: "orders.dateWeek",
+  month: "orders.dateMonth",
+  lastMonth: "orders.dateLastMonth",
+};
+
+/** « Commandes » regarde devant (demain), « Historique » derrière (mois dernier). */
+const SCOPE_PRESETS: Record<OrdersScope, DatePreset[]> = {
+  actives: ["today", "tomorrow", "week", "month"],
+  historique: ["today", "week", "month", "lastMonth"],
+};
 
 /**
  * Filtres de statut et de DATE, comme les filtres de son AppSheet. La date
@@ -59,7 +70,7 @@ const DATE_PRESETS: { key: DatePreset; label: string }[] = [
  * Et une liste filtrée devient un lien qu'un membre de l'équipe peut envoyer
  * à un autre.
  */
-export function OrdersFilters() {
+export function OrdersFilters({ scope }: { scope: OrdersScope }) {
   const t = useTranslations();
   const router = useRouter();
   const pathname = usePathname();
@@ -70,10 +81,11 @@ export function OrdersFilters() {
   const currentStatus = params.get("statut");
   const du = params.get("du");
   const au = params.get("au");
-  const activePreset = DATE_PRESETS.find((p) => {
-    const range = presetRange(p.key, locale);
+  const presets = SCOPE_PRESETS[scope];
+  const activePreset = presets.find((p) => {
+    const range = presetRange(p, locale);
     return range.du === du && range.au === au;
-  })?.key;
+  });
   const customActive = Boolean((du || au) && !activePreset);
 
   // Le même calendrier que la date de l'événement dans « Nouvelle commande »,
@@ -129,7 +141,7 @@ export function OrdersFilters() {
           active={!currentStatus}
           onClick={() => push({ statut: null })}
         />
-        {STATUSES.map((s) => (
+        {SCOPE_STATUSES[scope].map((s) => (
           <Chip
             key={s}
             label={t(`orders.status.${STATUS_KEYS[s]}`)}
@@ -146,13 +158,13 @@ export function OrdersFilters() {
           active={!du && !au}
           onClick={() => push({ du: null, au: null })}
         />
-        {DATE_PRESETS.map((p) => (
+        {presets.map((p) => (
           <Chip
-            key={p.key}
-            label={t(p.label)}
-            active={activePreset === p.key}
+            key={p}
+            label={t(PRESET_LABELS[p])}
+            active={activePreset === p}
             onClick={() =>
-              push(activePreset === p.key ? { du: null, au: null } : presetRange(p.key, locale))
+              push(activePreset === p ? { du: null, au: null } : presetRange(p, locale))
             }
           />
         ))}

@@ -4,6 +4,7 @@
     "tagline": "Gestion des locations de costumes"
   },
   "nav": {
+    "history": "Historique",
     "orders": "Commandes",
     "stock": "Stock",
     "new": "Nouvelle",
@@ -146,6 +147,11 @@
     "dateTomorrow": "Demain",
     "dateWeek": "Cette semaine",
     "dateMonth": "Ce mois",
+    "dateLastMonth": "Mois dernier",
+    "searchHistory": "Chercher aussi dans l'historique",
+    "historyEmpty": "Aucune commande terminée ou annulée pour le moment.",
+    "movedToHistory": "{count, plural, one {Commande de {name} passée dans l'historique.} other {{n} commandes sont passées dans l'historique.}}",
+    "movedToOrders": "{count, plural, one {Commande de {name} remise dans les commandes.} other {{n} commandes sont revenues dans les commandes.}}",
     "dateRange": "Dates…",
     "dateApply": "Appliquer",
     "dateSince": "Dès le {date}",

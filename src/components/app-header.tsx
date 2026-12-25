@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ClipboardList,
   HandCoins,
+  History,
   Clock,
   Download,
   KeyRound,
@@ -97,6 +98,7 @@ export function AppHeader({
     count?: number;
   }[] = [
     { href: "/frais", icon: Receipt, label: t("nav.frais") },
+    { href: "/commandes/historique", icon: History, label: t("nav.history") },
     { href: "/commandes/calendrier", icon: CalendarDays, label: t("nav.calendar") },
     { href: "/stock", icon: LayoutGrid, label: t("nav.stock") },
     { href: "/pressing", icon: WashingMachine, label: t("nav.pressing") },

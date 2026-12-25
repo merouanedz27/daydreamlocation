@@ -52,10 +52,13 @@ export async function GET(request: NextRequest) {
   const profile = await getProfile();
   if (!profile) return new Response(null, { status: 401 });
 
+  // `vue=historique` : l'export de l'écran Historique ; sinon celui de Commandes.
+  const scope = params.get("vue") === "historique" ? "historique" : "actives";
   const query = parseOrdersQuery(
     Object.fromEntries(ORDERS_PARAM_KEYS.map((key) => [key, params.get(key) ?? undefined])),
+    scope,
   );
-  const { search, status, from: eventFrom, to: eventTo } = ordersFilters(
+  const { search, statuses, from: eventFrom, to: eventTo } = ordersFilters(
     query,
     await pieceOrderIds(query.q),
   );
@@ -66,9 +69,9 @@ export async function GET(request: NextRequest) {
   for (let from = 0; ; from += CHUNK) {
     let chunk = supabase
       .from("orders")
-      .select(ORDER_SELECT);
+      .select(ORDER_SELECT)
+      .in("status", [...statuses]);
     if (search) chunk = chunk.or(search);
-    if (status) chunk = chunk.eq("status", status);
     if (eventFrom) chunk = chunk.gte("event_date", eventFrom);
     if (eventTo) chunk = chunk.lte("event_date", eventTo);
 
@@ -90,7 +93,7 @@ export async function GET(request: NextRequest) {
   const rows = orders.map((o) => orderRow(o, t));
 
   const buffer = await writeXlsxFile([orderHeader(t), ...rows], {
-    sheet: t("orders.title"),
+    sheet: t(scope === "historique" ? "nav.history" : "orders.title"),
     rightToLeft: locale === "ar",
     stickyRowsCount: 1,
     columns: ORDER_COLUMNS,
@@ -101,7 +104,7 @@ export async function GET(request: NextRequest) {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       // Nom ASCII : un nom arabe exigerait l'encodage RFC 5987, mal lu par
       // certains navigateurs mobiles.
-      "Content-Disposition": `attachment; filename="commandes-${todayIso()}.xlsx"`,
+      "Content-Disposition": `attachment; filename="${scope === "historique" ? "historique" : "commandes"}-${todayIso()}.xlsx"`,
       // Des données de clients : jamais en cache partagé.
       "Cache-Control": "private, no-store",
     },
