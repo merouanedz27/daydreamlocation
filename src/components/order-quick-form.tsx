@@ -1484,6 +1484,9 @@ export function OrderQuickForm({
         router.push(`/commandes/${edit.orderId}`);
         return;
       }
+      // Les pièces qu'on vient de réserver ne sont plus libres : le client suivant,
+      // souvent aux mêmes dates, ne doit pas se les voir proposer.
+      if (result.ok) setRecheck((n) => n + 1);
       if (result.ok && !another && continueWithWaiting(name, { savedId: result.id })) return;
       if (result.ok) {
         // « Enregistrer » seul est redirigé par l'action : ici, c'est

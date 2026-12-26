@@ -9,6 +9,7 @@ import {
   pickEventDate,
   pickFirstUnit,
   pickStockSize,
+  waitAvailability,
 } from "./helpers";
 
 /**
@@ -63,6 +64,7 @@ test("mettre un client en attente, servir le suivant, reprendre le premier", asy
   await expect(page).toHaveURL(/\/fr\/commandes\/nouvelle$/);
   await expect(page.getByText(new RegExp(`Pièce du stock ${vesteRef}`))).toBeVisible();
   await expect(page.getByRole("button", { name: /^Reprendre / })).toHaveCount(0);
+  await waitAvailability(page);
 
   await pickStockSize(page, PANTALON);
   await pickFirstUnit(page, PANTALON);
@@ -130,7 +132,7 @@ test("un client mis en attente se reprend sur le téléphone d'un collègue", as
     await expect(card).toContainText("1 pièce");
 
     await card.click();
-    await expect(other.locator("#q-name")).toHaveValue("E2E Attente G", { timeout: 30_000 });
+    await expect(other.locator("#q-name")).toHaveValue("E2E Attente G", { timeout: 60_000 });
     await expect(other.getByText(/Pièce du stock/).first()).toBeVisible();
 
     // --- Repris : il disparaît du premier téléphone, sans recharger.
@@ -138,6 +140,39 @@ test("un client mis en attente se reprend sur le téléphone d'un collègue", as
   } finally {
     await staff.close();
   }
+});
+
+test("page fermée pendant la reprise : le client revient en attente", async ({ page, context }) => {
+  await openForm(page);
+  await fillCustomer(page, "E2E Attente H");
+  await page.getByRole("button", { name: /Mettre E2E Attente H en attente/ }).click();
+  await expect(page.locator("#q-name")).toHaveValue("");
+
+  await page.goto("/fr/commandes/en-attente");
+  const card = page.getByRole("link", { name: "Reprendre la commande de E2E Attente H" });
+  const href = (await card.getAttribute("href"))!;
+  const id = new URL(href, page.url()).searchParams.get("attente")!;
+
+  // La base efface le client, mais la réponse n'arrive jamais au téléphone.
+  let taken = () => {};
+  const done = new Promise<void>((resolve) => (taken = resolve));
+  await page.route("**/commandes/nouvelle*", async (route) => {
+    const request = route.request();
+    if (request.method() !== "POST" || !request.postData()?.includes(id)) return route.continue();
+    await route.fetch();
+    taken();
+  });
+  await card.click();
+  await done;
+  await page.close();
+
+  const reopened = await context.newPage();
+  await reopened.goto("/fr/commandes/en-attente");
+  const back = reopened.getByRole("link", { name: "Reprendre la commande de E2E Attente H" });
+  await expect(back).toBeVisible({ timeout: 30_000 });
+  await back.click();
+  await expect(reopened.locator("#q-name")).toHaveValue("E2E Attente H", { timeout: 60_000 });
+  await reopened.close();
 });
 
 test("retirer un client de l'attente", async ({ page }) => {

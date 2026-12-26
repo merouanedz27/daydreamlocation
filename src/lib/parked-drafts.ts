@@ -47,6 +47,8 @@ export type ParkedDraft = {
 const PENDING_KEY = "dd.quickOrders.parked";
 /** Dernière file reçue de la base, pour l'afficher sans réseau. */
 const SHARED_KEY = "dd.quickOrders.shared";
+/** Reprises EN COURS : effacées en base, pas encore arrivées au formulaire. */
+const TAKING_KEY = "dd.quickOrders.taking";
 
 const EMPTY: ParkedDraft[] = [];
 
@@ -195,6 +197,51 @@ function refresh(): Promise<void> {
   return refreshing;
 }
 
+/**
+ * Une reprise tient ce verrou jusqu'à sa réponse. Le navigateur le rend de
+ * lui-même quand la page meurt : libre, la reprise a donc été coupée. Sans
+ * l'API (vieux téléphone), seules les reprises de cette page sont reconnues.
+ */
+const taking = new Set<string>();
+const lockName = (id: string) => `dd.take.${id}`;
+
+async function withTakeLock<T>(id: string, run: () => Promise<T>): Promise<T> {
+  taking.add(id);
+  try {
+    return navigator.locks ? await navigator.locks.request(lockName(id), run) : await run();
+  } finally {
+    taking.delete(id);
+  }
+}
+
+function forgetTaking(id: string) {
+  save(TAKING_KEY, load(TAKING_KEY).filter((x) => x.id !== id));
+}
+
+/** Remet en attente un client dont la reprise a été coupée (page fermée,
+ * téléphone verrouillé) : la base l'a peut-être déjà effacé. Même `id` : sans
+ * effet s'il y est encore. */
+async function recoverTaking(): Promise<void> {
+  ensureLoaded();
+  for (const { id } of load(TAKING_KEY)) {
+    if (taking.has(id)) continue;
+    const recover = () => {
+      // Relu sous le verrou : la reprise a pu finir entre-temps.
+      const item = load(TAKING_KEY).find((x) => x.id === id);
+      if (!item) return;
+      if (!pending?.some((x) => x.id === id)) setPending([...(pending ?? []), item]);
+      forgetTaking(id);
+      gone.delete(id);
+      emit();
+    };
+    if (navigator.locks) {
+      await navigator.locks.request(lockName(id), { ifAvailable: true }, async (lock) => {
+        if (lock) recover();
+      });
+    } else recover();
+  }
+}
+
 let flushing = false;
 
 /** Envoie les saisies mises en attente sans réseau. */
@@ -237,7 +284,7 @@ function start() {
     .on("postgres_changes", { event: "*", schema: "public", table: "parked_orders" }, schedule)
     .subscribe();
   const onOnline = () => {
-    void flush().then(schedule);
+    void recoverTaking().then(flush).then(schedule);
   };
   const onVisible = () => {
     if (document.visibilityState === "visible") onOnline();
@@ -252,7 +299,9 @@ function start() {
   window.addEventListener("online", onOnline);
   window.addEventListener("storage", onStorage);
   document.addEventListener("visibilitychange", onVisible);
-  void flush().then(() => refresh());
+  void recoverTaking()
+    .then(flush)
+    .then(() => refresh());
   stop = () => {
     window.clearTimeout(timer);
     window.removeEventListener("online", onOnline);
@@ -324,6 +373,13 @@ export async function take(id: string): Promise<TakeResult> {
   const copy = shared?.find((x) => x.id === id);
   gone.add(id);
   emit();
+  return withTakeLock(id, () => takeShared(id, copy));
+}
+
+async function takeShared(id: string, copy: Stored | undefined): Promise<TakeResult> {
+  // Gardé dans le téléphone AVANT l'effacement en base : si la page meurt
+  // avant la réponse, `recoverTaking` le remet en attente.
+  if (copy) save(TAKING_KEY, [...load(TAKING_KEY).filter((x) => x.id !== id), copy]);
   try {
     const result = await takeParked(id);
     if (result.ok) {
@@ -343,6 +399,8 @@ export async function take(id: string): Promise<TakeResult> {
     emit();
     void flush();
     return { ok: false, error: "offline" };
+  } finally {
+    forgetTaking(id);
   }
 }
 
