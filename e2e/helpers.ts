@@ -98,8 +98,10 @@ export async function createOrder(page: Page, name: string, day: number) {
   await pickFirstUnit(page, PANTALON);
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   // Larges : en dev, la 1re soumission et la 1re fiche se compilent.
-  await expect(page).toHaveURL(/\/fr\/commandes(\?.*)?$/, { timeout: 60_000 });
-  await page.getByRole("link", { name: new RegExp(name) }).first().click();
+  // « Enregistrer » ouvre le bon à imprimer ; de là, la fiche.
+  await expect(page).toHaveURL(/\/fr\/imprimer\/commande\/\d+\?nouvelle=1$/, { timeout: 60_000 });
+  const id = new URL(page.url()).pathname.split("/").pop();
+  await page.goto(`/fr/commandes/${id}`);
   await expect(page).toHaveURL(/\/fr\/commandes\/\d+$/, { timeout: 60_000 });
   return page.url();
 }

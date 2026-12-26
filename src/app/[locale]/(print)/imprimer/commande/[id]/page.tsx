@@ -6,12 +6,16 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import {
   CalendarDays,
+  Check,
   Handshake,
   IdCard,
   Phone,
+  Plus,
   ShoppingBag,
   TriangleAlert,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Link } from "@/i18n/navigation";
 import { PrintToolbar } from "@/components/print-toolbar";
 import { TicketActions } from "@/components/ticket-share";
 import { TicketFrame } from "@/components/ticket-fit";
@@ -107,10 +111,15 @@ export async function generateMetadata(props: {
  */
 export default async function OrderSlipPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string; id: string }>;
+  searchParams: Promise<{ nouvelle?: string }>;
 }) {
-  const { locale, id } = await params;
+  const [{ locale, id }, { nouvelle }] = await Promise.all([params, searchParams]);
+  // Ouvert par « Enregistrer » (`createOrder`) : le bon dit que la commande est
+  // enregistrée, et « Retour » mène à la liste.
+  const justCreated = nouvelle === "1";
   setRequestLocale(locale);
   const l = locale as Locale;
 
@@ -308,10 +317,27 @@ export default async function OrderSlipPage({
     // le PDF partagé et l'impression montrent la MÊME image (ticket-pdf.tsx).
     <TicketPdfProvider fileName={`${t("print.slipTitle")} ${order.order_no}`}>
       <PrintToolbar
-        backHref={`/commandes/${order.id}`}
+        backHref={justCreated ? "/commandes" : `/commandes/${order.id}`}
         printButton={false}
         action={<TicketActions />}
-      />
+      >
+        {justCreated && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p role="status" className="text-success flex min-w-0 items-center gap-2 text-sm">
+              <Check className="size-4 shrink-0" aria-hidden />
+              <span className="min-w-0 break-words">
+                {t("orders.quick.savedToast", { name: order.customer_name })}
+              </span>
+            </p>
+            <Button asChild variant="outline" className="h-11">
+              <Link href="/commandes/nouvelle">
+                <Plus className="size-4" aria-hidden />
+                {t("orders.new")}
+              </Link>
+            </Button>
+          </div>
+        )}
+      </PrintToolbar>
 
       {/* Le format 4 × 6 posé sur TOUT le document, marge NULLE : la marge
           est DANS le ticket, qui fait pile la taille de l'étiquette. */}

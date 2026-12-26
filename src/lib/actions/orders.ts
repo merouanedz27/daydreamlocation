@@ -313,12 +313,26 @@ export async function createOrder(formData: FormData): Promise<ActionResult> {
   // puis soit ouvrir la fiche, soit rester sur place pour la commande suivante.
   if (formData.get("return_id") === "1") return { ok: true, id: Number(orderId) };
 
-  // « Enregistrer » : retour à la LISTE, par une redirection DE L'ACTION et
-  // non un `router.push` du client. Next renvoie alors la liste déjà rendue
+  // « Enregistrer » : le BON de la commande, prêt à imprimer — revenir à la
+  // liste obligeait à y rechercher la commande qu'on venait de saisir. Vente
+  // seule : rien n'est loué, il n'y a pas de bon, on ouvre la fiche.
+  const { data: saved } = await supabase
+    .from("orders")
+    .select("has_rental")
+    .eq("id", Number(orderId))
+    .maybeSingle();
+
+  // Par une redirection DE L'ACTION et
+  // non un `router.push` du client. Next renvoie alors la page déjà rendue
   // dans la MÊME réponse — un seul aller-retour. Sans elle, `revalidatePath`
   // faisait re-rendre la page de saisie (catalogue, suggestions…) pour rien,
   // puis le client repartait chercher la page suivante : deux allers-retours.
-  redirectTo("/commandes", locale);
+  redirectTo(
+    saved?.has_rental
+      ? `/imprimer/commande/${orderId}?nouvelle=1`
+      : `/commandes/${orderId}`,
+    locale,
+  );
 }
 
 /**

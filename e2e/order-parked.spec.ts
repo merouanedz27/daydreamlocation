@@ -67,8 +67,8 @@ test("mettre un client en attente, servir le suivant, reprendre le premier", asy
   await pickStockSize(page, PANTALON);
   await pickFirstUnit(page, PANTALON);
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  // Plus personne n'attend : retour à la liste, comme avant.
-  await expect(page).toHaveURL(/\/fr\/commandes(\?.*)?$/, { timeout: 60_000 });
+  // Plus personne n'attend : le bon à imprimer.
+  await expect(page).toHaveURL(/\/fr\/imprimer\/commande\/\d+\?nouvelle=1$/, { timeout: 60_000 });
   await expectNotFrozen(page);
 });
 

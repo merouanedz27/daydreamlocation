@@ -787,13 +787,33 @@ export function OrderQuickForm({
   }
 
   /**
+   * Le raccourci du message « Commande enregistrée » quand la saisie continue :
+   * son bon, à imprimer. Vente seule : pas de bon, on ouvre la fiche. Affiché
+   * plus longtemps qu'un message ordinaire : il faut le temps de le toucher.
+   */
+  function savedToastOptions(orderId: number | undefined) {
+    if (!orderId) return undefined;
+    const href = saleOnly ? `/commandes/${orderId}` : `/imprimer/commande/${orderId}`;
+    return {
+      duration: 10_000,
+      action: {
+        label: t(saleOnly ? "orders.quick.view" : "print.print"),
+        onClick: () => router.push(href),
+      },
+    };
+  }
+
+  /**
    * Reprend un client en attente ; celui en cours, s'il y en a un, prend sa
    * place. `savedName` : la commande qu'on vient d'enregistrer, pour le dire.
    */
-  async function resumeParked(id: string, savedName?: string) {
+  async function resumeParked(id: string, savedName?: string, savedId?: number) {
+    const savedOptions = savedToastOptions(savedId);
     const taken = await takeParked(id);
     if (!taken.ok) {
-      if (savedName) toast.success(t("orders.quick.savedToast", { name: savedName }));
+      if (savedName) {
+        toast.success(t("orders.quick.savedToast", { name: savedName }), savedOptions);
+      }
       toast.error(
         t(taken.error === "taken" ? "orders.parked.takenError" : "orders.parked.offlineError"),
       );
@@ -813,7 +833,10 @@ export function OrderQuickForm({
     setShowDates(false);
     const nextName = next.customerName.trim();
     if (savedName) {
-      toast.success(t("orders.parked.savedResumeToast", { name: savedName, next: nextName }));
+      toast.success(
+        t("orders.parked.savedResumeToast", { name: savedName, next: nextName }),
+        savedOptions,
+      );
     } else {
       toast(t("orders.parked.resumedToast", { name: nextName }));
     }
@@ -821,24 +844,30 @@ export function OrderQuickForm({
   }
 
   /**
-   * « Enregistrer » alors que des clients ATTENDENT : pas de retour à la liste
-   * des commandes. Un seul client → la saisie le reprend aussitôt ; plusieurs →
-   * la page « En attente », pour choisir lequel. Rend `false` si personne
-   * n'attend.
+   * « Enregistrer » alors que des clients ATTENDENT : on n'ouvre pas le bon
+   * (le message propose de l'imprimer). Un seul client → la saisie le reprend
+   * aussitôt ; plusieurs → la page « En attente », pour choisir lequel. Rend
+   * `false` si personne n'attend.
    *
    * Seuls comptent les clients que CETTE personne a mis en attente : ceux
    * d'un collègue restent à lui, on ne les lui prend pas en enregistrant.
    */
-  function continueWithWaiting(savedName: string, fullNavigation = false): boolean {
+  function continueWithWaiting(
+    savedName: string,
+    { savedId, fullNavigation = false }: { savedId?: number; fullNavigation?: boolean } = {},
+  ): boolean {
     const waiting = getParked().filter((p) => p.mine);
     if (waiting.length === 0) return false;
     reset(false);
     setShowDates(false);
     if (waiting.length === 1) {
-      void resumeParked(waiting[0].id, savedName);
+      void resumeParked(waiting[0].id, savedName, savedId);
       return true;
     }
-    toast.success(t("orders.quick.savedToast", { name: savedName }));
+    toast.success(
+      t("orders.quick.savedToast", { name: savedName }),
+      savedToastOptions(savedId),
+    );
     if (fullNavigation) {
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- navigation COMPLÈTE voulue : sans réseau, seul le service worker peut servir la page.
       window.location.assign(`/${locale}/commandes/en-attente`);
@@ -1322,10 +1351,10 @@ export function OrderQuickForm({
     const formData = new FormData();
     formData.set("locale", locale);
     // « Enregistrer » d'une NOUVELLE commande : l'action redirige elle-même
-    // vers la liste (un seul aller-retour). Les autres cas restent sur place
+    // vers le bon à imprimer (un seul aller-retour). Les autres cas restent sur place
     // ou choisissent leur page : ils veulent le résultat.
     // Des clients attendent : la saisie choisit elle-même où aller (voir
-    // `continueWithWaiting`), l'action ne redirige donc pas vers la liste.
+    // `continueWithWaiting`), l'action ne redirige donc pas.
     const redirects = !edit && !another && !getParked().some((p) => p.mine);
     if (!redirects) formData.set("return_id", "1");
     if (edit) formData.set("id", String(edit.orderId));
@@ -1389,7 +1418,7 @@ export function OrderQuickForm({
         t("offline.orderTitle", { name, date: formatDate(draft.eventDate, locale) }),
       );
       setFrozen(null);
-      if (!another && continueWithWaiting(name, true)) {
+      if (!another && continueWithWaiting(name, { fullNavigation: true })) {
         toast(t("offline.queuedToast"));
         return;
       }
@@ -1424,7 +1453,7 @@ export function OrderQuickForm({
         result = await (edit ? updateOrder(formData) : createOrder(formData));
       } catch (error) {
         // La redirection de l'action passe par ici sous forme d'erreur
-        // spéciale de Next : on la laisse filer, la liste s'affiche.
+        // spéciale de Next : on la laisse filer, le bon s'affiche.
         unstable_rethrow(error);
         restore();
         // Réseau coupé en route : la commande part en file, provisoire.
@@ -1446,7 +1475,7 @@ export function OrderQuickForm({
         });
         return;
       }
-      // Redirigé : la liste s'affiche, rien d'autre à faire ici.
+      // Redirigé : le bon s'affiche, rien d'autre à faire ici.
       if (!result) return;
       if (!result.ok) restore();
 
@@ -1455,18 +1484,15 @@ export function OrderQuickForm({
         router.push(`/commandes/${edit.orderId}`);
         return;
       }
-      if (result.ok && !another && continueWithWaiting(name)) return;
+      if (result.ok && !another && continueWithWaiting(name, { savedId: result.id })) return;
       if (result.ok) {
-        const href = `/commandes/${result.id}`;
         // « Enregistrer » seul est redirigé par l'action : ici, c'est
         // « + Autre » — même mariage, client suivant : on garde la date.
         reset(true);
-        toast.success(t("orders.quick.savedToast", { name }), {
-          action: {
-            label: t("orders.quick.view"),
-            onClick: () => router.push(href),
-          },
-        });
+        toast.success(
+          t("orders.quick.savedToast", { name }),
+          savedToastOptions(result.id),
+        );
         window.scrollTo({ top: 0, behavior: "smooth" });
         // Le client suivant commence, lui aussi, par la retouche.
         document

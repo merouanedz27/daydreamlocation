@@ -119,6 +119,12 @@ test.describe("saisie d'une commande — enregistrement", () => {
     await pickFirstUnit(page, PANTALON);
 
     await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    // Le bon s'ouvre, prêt à imprimer ; « Retour » mène à la liste.
+    await expect(page).toHaveURL(/\/fr\/imprimer\/commande\/\d+\?nouvelle=1$/, { timeout: 60_000 });
+    await expect(page.getByText("Commande de E2E Mariage enregistrée")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Imprimer", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Nouvelle commande" })).toBeVisible();
+    await page.getByRole("link", { name: "Retour", exact: true }).click();
     await expect(page).toHaveURL(/\/fr\/commandes(\?.*)?$/, { timeout: 30_000 });
     await expect(page.getByText("E2E Mariage").first()).toBeVisible();
 
