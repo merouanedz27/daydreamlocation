@@ -158,9 +158,10 @@ supabase/migrations/
   n'a rien à rendre : « Allez Valid » coche aussi le retour.
 
 - **client en attente** (`parked_orders`) — une saisie mise de côté, partagée par toute l'équipe
-  (temps réel) : reprise sur n'importe quel téléphone par `delete … returning` (un seul gagne). Ce
-  n'est PAS une commande : rien n'est réservé en base ; ses pièces sont seulement grisées dans la
-  saisie. Sans réseau, elle reste dans le téléphone et part au retour du réseau
+  (temps réel) et ouverte sur n'importe quel téléphone. L'ouvrir ne la retire PAS : elle reste
+  jusqu'à l'enregistrement de la commande (`orders.client_op_id` = son `id`, donc une seule commande
+  par client) ou sa suppression. `revision` empêche d'écraser la saisie d'un collègue. Ce n'est PAS
+  une commande : rien n'est réservé en base ; ses pièces sont seulement grisées dans la saisie. Sans réseau, elle reste dans le téléphone et part au retour du réseau
   (`src/lib/parked-drafts.ts`).
 - **retouche** (`line_alterations`) — ajustement d'UNE pièce d'une commande — **le pantalon
   seulement** (la saisie n'offre la case que sur lui) — lu par le tailleur sur une étiquette QR

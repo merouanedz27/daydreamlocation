@@ -17,6 +17,7 @@ import {
 } from "@/lib/offline/outbox";
 import { forgetOtherVersions, keepPage, keepPages, rememberLocale } from "@/lib/offline/pages";
 import type { OutboxItem } from "@/lib/offline/types";
+import { PARKED_CONFLICT_EVENT } from "@/lib/parked-drafts";
 import type { Locale } from "@/i18n/routing";
 
 /** La version de CE code, figée au build (`next.config.ts`). */
@@ -155,6 +156,17 @@ export function OfflineSync({ userId, locale }: { userId: string; locale: Locale
   const pathname = usePathname();
   /** Les refus déjà annoncés pendant cette visite : pas deux fois le même. */
   const announced = useRef(new Set<string>());
+
+  // Un client en attente changé ailleurs pendant qu'on l'avait ouvert : les deux
+  // saisies existent, l'équipe doit le savoir avant d'enregistrer.
+  useEffect(() => {
+    const onConflict = (event: Event) => {
+      const name = String((event as CustomEvent<string>).detail);
+      toast.warning(t("orders.parked.keptApart", { name }), { duration: 15_000 });
+    };
+    window.addEventListener(PARKED_CONFLICT_EVENT, onConflict);
+    return () => window.removeEventListener(PARKED_CONFLICT_EVENT, onConflict);
+  }, [t]);
 
   const announce = useCallback(
     (item: OutboxItem) => {

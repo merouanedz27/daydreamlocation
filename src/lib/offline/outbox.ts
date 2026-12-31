@@ -29,7 +29,7 @@ import { idbClear, idbGet, idbSet, idbUpdate } from "@/lib/offline/store";
 import type { OfflineCatalog, OutboxItem, OutboxOp } from "@/lib/offline/types";
 import type { Unavailability } from "@/lib/queries/orders";
 import { freeFrom, rangesOverlap, rentalRange } from "@/lib/rental-range";
-import { park } from "@/lib/parked-drafts";
+import { park, settle, syncParked } from "@/lib/parked-drafts";
 import { sanitizeQuickDraft, type QuickDraft } from "@/lib/quick-draft";
 
 const OUTBOX = "outbox";
@@ -82,6 +82,9 @@ function sameTarget(a: OutboxOp, b: OutboxOp): boolean {
   }
   // Deux modifications de la même commande : la seconde reprend tout.
   if (a.kind === "orderEdit" && b.kind === "orderEdit") return a.orderId === b.orderId;
+  // Le même client en attente, enregistré deux fois sans réseau : la dernière
+  // saisie est la bonne (`opId` = son identifiant dans la file).
+  if (a.kind === "order" && b.kind === "order") return a.opId === b.opId;
   // Une modification porte déjà ✈ / ✓ : une coche en attente sur la même
   // commande ferait changer sa version, et la ferait refuser.
   if (a.kind === "check" && b.kind === "orderEdit") return a.orderId === b.orderId;
@@ -145,7 +148,10 @@ function orderFormData(fields: Record<string, string>, locale: string, extra: Re
 async function send(op: OutboxOp, locale: string): Promise<ActionOutcome> {
   switch (op.kind) {
     case "order": {
+      const parkedId = op.draft.parkedId;
+      if (parkedId) await syncParked(parkedId);
       const result = await createOrder(orderFormData(op.fields, locale, { client_op_id: op.opId }));
+      if (parkedId && (!result || result.ok)) settle(parkedId);
       return result ?? { ok: true };
     }
     case "orderEdit": {

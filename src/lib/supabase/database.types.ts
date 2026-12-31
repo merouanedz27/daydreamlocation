@@ -767,6 +767,7 @@ export type Database = {
           parked_by_name: string;
           parked_at: string;
           created_at: string;
+          revision: string;
         };
         Insert: {
           id: string;
@@ -776,6 +777,7 @@ export type Database = {
           parked_by_name?: string;
           parked_at?: string;
           created_at?: string;
+          revision?: string;
         };
         Update: {
           id?: string;
@@ -785,6 +787,7 @@ export type Database = {
           parked_by_name?: string;
           parked_at?: string;
           created_at?: string;
+          revision?: string;
         };
         Relationships: [
           {

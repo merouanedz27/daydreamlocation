@@ -254,7 +254,7 @@
     },
     "parked": {
       "pageTitle": "En attente",
-      "pageHint": "Clients mis de côté par l'équipe, visibles sur tous les téléphones. Rien n'est encore enregistré.",
+      "pageHint": "Clients mis de côté par l'équipe, visibles sur tous les téléphones. Chacun reste ici jusqu'à l'enregistrement de sa commande ou sa suppression.",
       "empty": "Aucun client en attente",
       "emptyHint": "Pendant une saisie, « En attente » met le client de côté pour en servir un autre.",
       "emptyCta": "Nouvelle commande",
@@ -279,7 +279,10 @@
       "parkedAgoBy": "en attente depuis {time} · par {name}",
       "parkedLocal": "en attente depuis {time} · sur ce téléphone, partagé dès le retour du réseau",
       "by": "par {name}",
-      "takenError": "Ce client a déjà été repris par un collègue.",
+      "takenError": "Ce client n'est plus en attente : sa commande a été enregistrée, ou il a été retiré.",
+      "alreadySaved": "La commande de {name} a déjà été enregistrée par un collègue.",
+      "changed": "Un collègue a modifié la saisie de {name}. Touchez « En attente » pour garder la vôtre à part, puis choisissez la bonne.",
+      "keptApart": "{name} : un collègue l'a modifié, retiré ou enregistré. Votre saisie est gardée en attente à part — vérifiez avant d'enregistrer.",
       "offlineError": "Pas de réseau : réessayez dans un instant."
     },
     "callNamed": "Appeler {name}",

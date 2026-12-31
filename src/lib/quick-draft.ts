@@ -80,6 +80,15 @@ export type QuickDraft = {
   paid: string;
   caution: string;
   notes: string;
+  /**
+   * Le client EN ATTENTE ouvert dans cette saisie, ou `null`. Il reste dans la
+   * file : l'enregistrement de la commande l'en retire (`parked-drafts.ts`).
+   */
+  parkedId: string | null;
+  /** La version lue dans la file : on ne remplace que celle-là. */
+  parkedRev: string | null;
+  /** Touché depuis l'ouverture : sinon, rien à réécrire dans la file. */
+  parkedEdited: boolean;
 };
 
 export const EMPTY_SLOT: Slot = {
@@ -140,6 +149,9 @@ export const EMPTY_DRAFT: QuickDraft = {
   paid: "",
   caution: "",
   notes: "",
+  parkedId: null,
+  parkedRev: null,
+  parkedEdited: false,
 };
 
 /**
@@ -220,6 +232,9 @@ export function sanitizeQuickDraft(value: unknown): QuickDraft | null {
     sales,
     salePrice: typeof d.salePrice === "string" ? d.salePrice : "",
     salePriceTouched: d.salePriceTouched === true,
+    parkedId: typeof d.parkedId === "string" ? d.parkedId : null,
+    parkedRev: typeof d.parkedRev === "string" ? d.parkedRev : null,
+    parkedEdited: d.parkedEdited === true,
   };
 }
 

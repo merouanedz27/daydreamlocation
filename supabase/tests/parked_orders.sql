@@ -1,11 +1,12 @@
 -- =============================================================================
--- CLIENTS EN ATTENTE PARTAGÉS : toute l'équipe les voit, un seul les reprend.
+-- CLIENTS EN ATTENTE PARTAGÉS : ils restent jusqu'à la commande ou la suppression.
 --
 --   node scripts/run-sql.mjs supabase/tests/parked_orders.sql
 --
 -- Un membre met un client en attente ; un collègue le voit, avec le nom de
--- l'auteur (posé par la base, pas par le téléphone) ; deux reprises du même
--- client : une seule rend une ligne ; le tailleur ne voit rien et ne peut rien
+-- l'auteur (posé par la base, pas par le téléphone) et modifie la saisie en place ;
+-- une version dépassée ne remplace rien ; un client en attente ne donne qu'une
+-- commande ; le tailleur ne voit rien et ne peut rien
 -- écrire. Se termine par un rollback.
 -- =============================================================================
 
@@ -27,6 +28,9 @@ declare
   v_author uuid;
   v_first int;
   v_second int;
+  v_rev uuid;
+  v_order bigint;
+  v_again bigint;
   v_failed boolean := false;
 begin
   insert into auth.users (instance_id, id, aud, role, email, encrypted_password,
@@ -67,6 +71,7 @@ begin
   end;
   insert into test_results values ('le tailleur ne peut rien mettre en attente', 'erreur',
     case when v_failed then 'erreur' else 'accepté' end, v_failed);
+  update public.parked_orders set customer_name = 'Pirate' where id = v_id;
   delete from public.parked_orders where id = v_id;
 
   -- 3. Karim, sur un autre téléphone, voit le client d'Amine.
@@ -78,15 +83,51 @@ begin
   insert into test_results values ('l''auteur vient de la session, pas du téléphone', v_staff::text,
     coalesce(v_author::text, '∅'), v_author = v_staff);
 
-  -- 4. Deux reprises du même client : une seule le récupère.
-  with d as (delete from public.parked_orders where id = v_id returning draft)
-  select count(*) into v_first from d;
+  -- 4. Karim modifie la saisie : elle reste à sa place, l'auteur aussi.
+  select revision, customer_name into v_rev, v_name from public.parked_orders where id = v_id;
+  insert into test_results values ('le tailleur n''a rien modifié', 'Yacine', v_name, v_name = 'Yacine');
+  with u as (
+    update public.parked_orders
+    set draft = '{"customerName":"Yacine B"}'::jsonb, customer_name = 'Yacine B',
+        revision = gen_random_uuid()
+    where id = v_id and revision = v_rev returning 1)
+  select count(*) into v_first from u;
+  -- Amine part encore de l'ancienne version : rien n'est écrasé.
   perform set_config('request.jwt.claims',
     json_build_object('sub', v_staff::text, 'role', 'authenticated')::text, true);
-  with d as (delete from public.parked_orders where id = v_id returning draft)
-  select count(*) into v_second from d;
-  insert into test_results values ('reprise : un seul téléphone gagne', '1 puis 0',
+  with u as (
+    update public.parked_orders
+    set draft = '{"customerName":"Vieux"}'::jsonb, customer_name = 'Vieux',
+        revision = gen_random_uuid()
+    where id = v_id and revision = v_rev returning 1)
+  select count(*) into v_second from u;
+  insert into test_results values ('une version dépassée ne remplace rien', '1 puis 0',
     v_first || ' puis ' || v_second, v_first = 1 and v_second = 0);
+
+  -- 5. L'auteur ne se réécrit pas.
+  v_failed := false;
+  begin
+    update public.parked_orders set parked_by_name = 'Karim' where id = v_id;
+  exception when insufficient_privilege then
+    v_failed := true;
+  end;
+  insert into test_results values ('l''auteur ne se modifie pas', 'erreur',
+    case when v_failed then 'erreur' else 'accepté' end, v_failed);
+
+  -- 6. Deux téléphones enregistrent le même client : une seule commande.
+  v_order := public.create_order_once(v_id, 'Yacine B', null, current_date + 400,
+    p_lines => '[{"label":"Veste","unitPrice":1000}]'::jsonb);
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', v_other::text, 'role', 'authenticated')::text, true);
+  v_again := public.create_order_once(v_id, 'Yacine B', null, current_date + 400,
+    p_lines => '[{"label":"Veste","unitPrice":1000}]'::jsonb);
+  insert into test_results values ('un client en attente = une commande', v_order::text,
+    v_again::text, v_order = v_again);
+
+  -- 7. N'importe quel membre le retire.
+  with d as (delete from public.parked_orders where id = v_id returning 1)
+  select count(*) into v_count from d;
+  insert into test_results values ('un collègue peut le retirer', '1', v_count::text, v_count = 1);
 
   perform set_config('role', 'postgres', true);
 end $$;

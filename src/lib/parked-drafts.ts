@@ -4,8 +4,8 @@ import { useSyncExternalStore } from "react";
 import {
   discardParked,
   listParked,
-  parkOrders,
-  takeParked,
+  putParked,
+  readParked,
   type SharedParked,
 } from "@/lib/actions/parked";
 import { createClient } from "@/lib/supabase/client";
@@ -17,9 +17,13 @@ import { rangesOverlap, rentalRange } from "@/lib/rental-range";
  * l'équipe.
  *
  * Le client A cherche encore sa chemise, le client B a fini : l'employé met A
- * en attente, termine B ; A peut être repris sur N'IMPORTE QUEL téléphone de
+ * en attente, termine B ; A peut être rouvert sur N'IMPORTE QUEL téléphone de
  * l'équipe (demande du client). La file vit en base (`parked_orders`) et se
  * met à jour en temps réel. Rien n'y est réservé : ce n'est pas une commande.
+ *
+ * OUVRIR un client ne le retire PAS : la saisie en reçoit une copie, marquée
+ * `parkedId`. Il quitte la file dans deux cas seulement — sa commande est
+ * enregistrée (`settle`), ou quelqu'un le retire (`discard`).
  *
  * Sans réseau, une saisie mise en attente reste dans CE téléphone
  * (`localStorage`, marquée `local`) et part toute seule au retour du réseau.
@@ -41,18 +45,37 @@ export type ParkedDraft = {
   mine: boolean;
   /** Pas encore partagé : seulement dans ce téléphone, faute de réseau. */
   local: boolean;
+  /** La version affichée. */
+  revision: string;
 };
 
 /** Saisies pas encore envoyées — la clé d'avant le partage, gardée exprès. */
 const PENDING_KEY = "dd.quickOrders.parked";
 /** Dernière file reçue de la base, pour l'afficher sans réseau. */
 const SHARED_KEY = "dd.quickOrders.shared";
-/** Reprises EN COURS : effacées en base, pas encore arrivées au formulaire. */
+/** Reprises coupées de l'ANCIENNE version, qui effaçait en ouvrant : à récupérer. */
 const TAKING_KEY = "dd.quickOrders.taking";
 
 const EMPTY: ParkedDraft[] = [];
 
-type Stored = { id: string; parkedAt: string; draft: QuickDraft; parkedByName?: string; mine?: boolean };
+/**
+ * Une saisie envoyée mais modifiée depuis : son nom d'événement, avec le nom du
+ * client dans `detail`. `OfflineSync` le dit à l'écran.
+ */
+export const PARKED_CONFLICT_EVENT = "dd:parked-conflict";
+
+type Stored = {
+  id: string;
+  parkedAt: string;
+  draft: QuickDraft;
+  parkedByName?: string;
+  mine?: boolean;
+  revision: string;
+  /** À envoyer : les versions que celle-ci peut remplacer. */
+  bases: string[];
+  /** À envoyer : pas encore dans la file (création, et non modification). */
+  isNew: boolean;
+};
 
 function parseList(raw: string | null): Stored[] {
   const list: Stored[] = [];
@@ -68,6 +91,11 @@ function parseList(raw: string | null): Stored[] {
         draft,
         parkedByName: typeof item.parkedByName === "string" ? item.parkedByName : "",
         mine: item.mine !== false,
+        // Saisie d'avant les révisions : son `id` en tient lieu, stable d'un
+        // chargement à l'autre.
+        revision: typeof item.revision === "string" ? item.revision : item.id,
+        bases: Array.isArray(item.bases) ? item.bases.filter((b) => typeof b === "string") : [],
+        isNew: item.isNew !== false,
       });
     }
   } catch {
@@ -111,25 +139,32 @@ function ensureLoaded() {
 function rebuild() {
   const p = pending ?? [];
   const s = shared ?? [];
+  const waiting = new Map(p.map((x) => [x.id, x]));
   const sharedIds = new Set(s.map((x) => x.id));
   const list: ParkedDraft[] = [
-    ...s.map((x) => ({
-      id: x.id,
-      parkedAt: x.parkedAt,
-      draft: x.draft,
-      parkedByName: x.parkedByName ?? "",
-      mine: x.mine !== false,
-      local: false,
-    })),
+    ...s.map((x) => {
+      // Modifié ici, pas encore envoyé : on montre la saisie de ce téléphone.
+      const newer = waiting.get(x.id);
+      return {
+        id: x.id,
+        parkedAt: x.parkedAt,
+        draft: (newer ?? x).draft,
+        parkedByName: x.parkedByName ?? "",
+        mine: x.mine !== false,
+        local: Boolean(newer),
+        revision: (newer ?? x).revision,
+      };
+    }),
     ...p
       .filter((x) => !sharedIds.has(x.id))
       .map((x) => ({
         id: x.id,
         parkedAt: x.parkedAt,
         draft: x.draft,
-        parkedByName: "",
-        mine: true,
+        parkedByName: x.parkedByName ?? "",
+        mine: x.mine !== false,
         local: true,
+        revision: x.revision,
       })),
   ]
     .filter((x) => !gone.has(x.id))
@@ -163,6 +198,9 @@ function fromServer(rows: SharedParked[]): Stored[] {
       draft,
       parkedByName: row.parkedByName,
       mine: row.mine,
+      revision: row.revision,
+      bases: [],
+      isNew: false,
     });
   }
   return list;
@@ -197,76 +235,108 @@ function refresh(): Promise<void> {
   return refreshing;
 }
 
+/** L'ancienne version effaçait un client en l'ouvrant : une ouverture coupée
+ * pendant la mise à jour le remet en attente, sous le même `id`. */
+function recoverTaking() {
+  ensureLoaded();
+  const left = load(TAKING_KEY);
+  if (!left.length) return;
+  const known = new Set((pending ?? []).map((x) => x.id));
+  setPending([
+    ...(pending ?? []),
+    ...left
+      .filter((x) => !known.has(x.id))
+      .map((x) => ({ ...x, revision: x.id, bases: [], isNew: true })),
+  ]);
+  save(TAKING_KEY, []);
+  emit();
+}
+
+let flushing: Promise<void> | null = null;
+let flushAgain = false;
+
+/** Envoie les saisies de ce téléphone. Une seule fois à la fois ; ce qui est mis
+ * en attente PENDANT l'envoi repart juste après. */
+function flush(): Promise<void> {
+  if (flushing) {
+    flushAgain = true;
+    return flushing;
+  }
+  flushing = (async () => {
+    try {
+      do {
+        flushAgain = false;
+        await sendPending();
+      } while (flushAgain);
+    } catch {
+      /* hors ligne : on réessaiera au retour du réseau */
+    } finally {
+      flushing = null;
+    }
+  })();
+  return flushing;
+}
+
+async function sendPending(): Promise<void> {
+  ensureLoaded();
+  const batch = pending ?? [];
+  if (!batch.length) return;
+  const statuses = await putParked(
+    batch.map(({ id, draft, revision, bases, isNew }) => ({ id, draft, revision, bases, isNew })),
+  );
+  const answered = batch.filter((x) => statuses[x.id]);
+  if (!answered.length) return;
+  // Relire d'abord : la saisie ne doit pas disparaître entre les deux.
+  await refresh();
+
+  const next: Stored[] = [];
+  for (const item of pending ?? []) {
+    const sent = answered.find((x) => x.id === item.id);
+    if (!sent) {
+      next.push(item);
+      continue;
+    }
+    const status = statuses[item.id];
+    // Retiré ici entre-temps : c'est voulu, on ne le recrée pas.
+    if (gone.has(item.id)) continue;
+    if (status === "ok") {
+      // Remise en attente pendant l'envoi : la version plus récente reste à
+      // envoyer, et remplacera celle qui vient d'arriver.
+      if (item.revision !== sent.revision) next.push({ ...item, isNew: false });
+      continue;
+    }
+    // Modifié, retiré ou enregistré par un collègue entre-temps : ni l'un ni
+    // l'autre n'est perdu, cette saisie devient un client à part.
+    next.push({
+      ...item,
+      id: crypto.randomUUID(),
+      revision: crypto.randomUUID(),
+      bases: [],
+      isNew: true,
+      mine: true,
+    });
+    flushAgain = true;
+    window.dispatchEvent(
+      new CustomEvent(PARKED_CONFLICT_EVENT, { detail: item.draft.customerName.trim() }),
+    );
+  }
+  setPending(next);
+  emit();
+  // Retiré PENDANT l'envoi : l'effacement est peut-être arrivé avant
+  // l'écriture. On efface encore, maintenant qu'elle est en base.
+  for (const { id } of answered) {
+    if (gone.has(id)) void discardParked(id).catch(() => {});
+  }
+}
+
 /**
- * Une reprise tient ce verrou jusqu'à sa réponse. Le navigateur le rend de
- * lui-même quand la page meurt : libre, la reprise a donc été coupée. Sans
- * l'API (vieux téléphone), seules les reprises de cette page sont reconnues.
+ * Attend que les modifications d'un client soient arrivées dans la file. Avant
+ * d'enregistrer sa commande : la base compare la version de la saisie à celle
+ * de la file.
  */
-const taking = new Set<string>();
-const lockName = (id: string) => `dd.take.${id}`;
-
-async function withTakeLock<T>(id: string, run: () => Promise<T>): Promise<T> {
-  taking.add(id);
-  try {
-    return navigator.locks ? await navigator.locks.request(lockName(id), run) : await run();
-  } finally {
-    taking.delete(id);
-  }
-}
-
-function forgetTaking(id: string) {
-  save(TAKING_KEY, load(TAKING_KEY).filter((x) => x.id !== id));
-}
-
-/** Remet en attente un client dont la reprise a été coupée (page fermée,
- * téléphone verrouillé) : la base l'a peut-être déjà effacé. Même `id` : sans
- * effet s'il y est encore. */
-async function recoverTaking(): Promise<void> {
+export async function syncParked(id: string): Promise<void> {
   ensureLoaded();
-  for (const { id } of load(TAKING_KEY)) {
-    if (taking.has(id)) continue;
-    const recover = () => {
-      // Relu sous le verrou : la reprise a pu finir entre-temps.
-      const item = load(TAKING_KEY).find((x) => x.id === id);
-      if (!item) return;
-      if (!pending?.some((x) => x.id === id)) setPending([...(pending ?? []), item]);
-      forgetTaking(id);
-      gone.delete(id);
-      emit();
-    };
-    if (navigator.locks) {
-      await navigator.locks.request(lockName(id), { ifAvailable: true }, async (lock) => {
-        if (lock) recover();
-      });
-    } else recover();
-  }
-}
-
-let flushing = false;
-
-/** Envoie les saisies mises en attente sans réseau. */
-async function flush(): Promise<void> {
-  ensureLoaded();
-  if (flushing || !pending?.length) return;
-  flushing = true;
-  try {
-    const sent = new Set(await parkOrders(pending));
-    // Repris ou retiré PENDANT l'envoi : l'effacement est peut-être arrivé
-    // avant l'insertion. On efface encore, maintenant qu'elle est en base.
-    for (const id of sent) {
-      if (gone.has(id)) void discardParked(id).catch(() => {});
-    }
-    if (sent.size) {
-      // Relire d'abord : la saisie ne doit pas disparaître entre les deux.
-      await refresh();
-      setPending((pending ?? []).filter((x) => !sent.has(x.id)));
-      emit();
-    }
-  } catch {
-    /* toujours hors ligne : on réessaiera au retour du réseau */
-  } finally {
-    flushing = false;
-  }
+  if (pending?.some((x) => x.id === id)) await flush();
 }
 
 let stop: (() => void) | null = null;
@@ -279,12 +349,31 @@ function start() {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => void refresh(), 250);
   };
-  const channel = supabase
-    .channel("parked_orders")
-    .on("postgres_changes", { event: "*", schema: "public", table: "parked_orders" }, schedule)
-    .subscribe();
+  // La session D'ABORD : un canal ouvert sans elle est anonyme, et la RLS lui
+  // cache en silence les clients ajoutés ou modifiés par les collègues.
+  let channel: ReturnType<typeof supabase.channel> | null = null;
+  let stopped = false;
+  void supabase.realtime
+    .setAuth()
+    .catch(() => {
+      /* hors ligne : le client renvoie la session dès qu'il la rafraîchit */
+    })
+    .then(() => {
+      if (stopped) return;
+      channel = supabase
+        .channel("parked_orders")
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "parked_orders" },
+          schedule,
+        )
+        .subscribe((status) => {
+          // (Re)connecté : rattrape ce qui a changé entre-temps.
+          if (status === "SUBSCRIBED") schedule();
+        });
+    });
   const onOnline = () => {
-    void recoverTaking().then(flush).then(schedule);
+    void flush().then(schedule);
   };
   const onVisible = () => {
     if (document.visibilityState === "visible") onOnline();
@@ -299,15 +388,15 @@ function start() {
   window.addEventListener("online", onOnline);
   window.addEventListener("storage", onStorage);
   document.addEventListener("visibilitychange", onVisible);
-  void recoverTaking()
-    .then(flush)
-    .then(() => refresh());
+  recoverTaking();
+  void flush().then(() => refresh());
   stop = () => {
+    stopped = true;
     window.clearTimeout(timer);
     window.removeEventListener("online", onOnline);
     window.removeEventListener("storage", onStorage);
     document.removeEventListener("visibilitychange", onVisible);
-    void supabase.removeChannel(channel);
+    if (channel) void supabase.removeChannel(channel);
   };
 }
 
@@ -339,68 +428,102 @@ export function getParked(): ParkedDraft[] {
   return read();
 }
 
-/** Met une saisie en attente : visible ici tout de suite, partagée dès que possible. */
+/**
+ * Met une saisie en attente : visible ici tout de suite, partagée dès que
+ * possible. Un client OUVERT depuis la file y est mis à jour à sa place — et
+ * rien n'est réécrit si la saisie n'a pas été touchée.
+ */
 export function park(draft: QuickDraft): void {
   ensureLoaded();
-  setPending([
-    ...(pending ?? []),
-    { id: crypto.randomUUID(), parkedAt: new Date().toISOString(), draft, mine: true },
-  ]);
+  const { parkedId, parkedRev } = draft;
+  if (parkedId && !draft.parkedEdited) return;
+  // Le lien avec la file n'a de sens que dans la saisie ouverte.
+  const content: QuickDraft = { ...draft, parkedId: null, parkedRev: null, parkedEdited: false };
+  const revision = crypto.randomUUID();
+  const list = pending ?? [];
+
+  if (!parkedId) {
+    setPending([
+      ...list,
+      {
+        id: crypto.randomUUID(),
+        parkedAt: new Date().toISOString(),
+        draft: content,
+        mine: true,
+        revision,
+        bases: [],
+        isNew: true,
+      },
+    ]);
+  } else {
+    const unsent = list.find((x) => x.id === parkedId);
+    const known = shared?.find((x) => x.id === parkedId);
+    const bases = new Set(unsent?.bases);
+    // L'envoi précédent est peut-être en route : l'une ou l'autre version.
+    if (unsent && unsent.revision === parkedRev) bases.add(unsent.revision);
+    else if (parkedRev) bases.add(parkedRev);
+    setPending([
+      ...list.filter((x) => x.id !== parkedId),
+      {
+        id: parkedId,
+        parkedAt: (unsent ?? known)?.parkedAt ?? new Date().toISOString(),
+        draft: content,
+        parkedByName: (unsent ?? known)?.parkedByName,
+        mine: (unsent ?? known)?.mine ?? true,
+        revision,
+        bases: [...bases],
+        isNew: unsent?.isNew ?? false,
+      },
+    ]);
+  }
   emit();
   void flush();
 }
 
-export type TakeResult =
-  | { ok: true; draft: QuickDraft }
-  | { ok: false; error: "taken" | "offline" };
+export type OpenResult = { ok: true; draft: QuickDraft } | { ok: false; error: "gone" };
 
 /**
- * Reprend un client : il quitte la file (pour tout le monde) et revient au
- * formulaire. Deux téléphones au même instant : un seul l'obtient.
+ * Ouvre un client dans la saisie. Il RESTE dans la file. Sans réseau, la
+ * dernière version connue du téléphone ; un conflit éventuel se règle à l'envoi.
  */
-export async function take(id: string): Promise<TakeResult> {
+export async function openParked(id: string): Promise<OpenResult> {
   ensureLoaded();
+  const opened = (draft: QuickDraft, revision: string): OpenResult => ({
+    ok: true,
+    draft: { ...draft, parkedId: id, parkedRev: revision, parkedEdited: false },
+  });
+  // Modifié ici et pas encore envoyé : c'est la version la plus récente.
   const own = pending?.find((x) => x.id === id);
-  if (own) {
-    // Jamais parti : il ne quitte que ce téléphone. Il est peut-être en train
-    // de partir — on l'efface aussi en base, au cas où.
-    gone.add(id);
-    setPending((pending ?? []).filter((x) => x.id !== id));
-    emit();
-    void discardParked(id).catch(() => {});
-    return { ok: true, draft: own.draft };
+  if (own) return opened(own.draft, own.revision);
+  try {
+    const row = await readParked(id);
+    const draft = row && sanitizeQuickDraft(row.draft);
+    if (draft) return opened(draft, row.revision);
+    void refresh();
+  } catch {
+    const known = shared?.find((x) => x.id === id);
+    if (known && !gone.has(id)) return opened(known.draft, known.revision);
   }
-  const copy = shared?.find((x) => x.id === id);
-  gone.add(id);
-  emit();
-  return withTakeLock(id, () => takeShared(id, copy));
+  return { ok: false, error: "gone" };
 }
 
-async function takeShared(id: string, copy: Stored | undefined): Promise<TakeResult> {
-  // Gardé dans le téléphone AVANT l'effacement en base : si la page meurt
-  // avant la réponse, `recoverTaking` le remet en attente.
-  if (copy) save(TAKING_KEY, [...load(TAKING_KEY).filter((x) => x.id !== id), copy]);
+/** La commande de ce client est enregistrée : il quitte la file. */
+export function settle(id: string): void {
+  ensureLoaded();
+  gone.add(id);
+  setPending((pending ?? []).filter((x) => x.id !== id));
+  emit();
+  // `createOrder` l'a déjà retiré ; ceci rattrape un échec de sa part.
+  void discardParked(id).catch(() => {});
+}
+
+/** Retiré à la main alors qu'il est ouvert dans la saisie : elle se vide. */
+function forgetOpenDraft(id: string) {
   try {
-    const result = await takeParked(id);
-    if (result.ok) {
-      const draft = sanitizeQuickDraft(result.draft);
-      if (draft) return { ok: true, draft };
-    }
-    void refresh();
-    return { ok: false, error: "taken" };
+    const draft = sanitizeQuickDraft(JSON.parse(localStorage.getItem("dd.quickOrder") ?? "null"));
+    if (draft?.parkedId === id) localStorage.removeItem("dd.quickOrder");
   } catch {
-    // Réponse perdue (réseau, requête interrompue) : la base l'a peut-être
-    // déjà effacé. Il repart en attente sous le MÊME id — sans effet s'il y
-    // est encore, recréé sinon. Un client n'est jamais perdu.
-    gone.delete(id);
-    if (copy && !pending?.some((x) => x.id === id)) {
-      setPending([...(pending ?? []), copy]);
-    }
-    emit();
-    void flush();
-    return { ok: false, error: "offline" };
-  } finally {
-    forgetTaking(id);
+    /* illisible : rien à vider */
   }
 }
 
@@ -408,21 +531,22 @@ async function takeShared(id: string, copy: Stored | undefined): Promise<TakeRes
 export async function discard(id: string): Promise<boolean> {
   ensureLoaded();
   gone.add(id);
-  if (pending?.some((x) => x.id === id)) {
-    setPending((pending ?? []).filter((x) => x.id !== id));
-    emit();
-    void discardParked(id).catch(() => {});
-    return true;
-  }
   emit();
+  // Jamais arrivé en base : il ne quitte que ce téléphone, réseau ou pas.
+  const onlyHere = Boolean(pending?.find((x) => x.id === id)?.isNew);
   try {
     await discardParked(id);
-    return true;
   } catch {
-    gone.delete(id);
-    emit();
-    return false;
+    if (!onlyHere) {
+      gone.delete(id);
+      emit();
+      return false;
+    }
   }
+  setPending((pending ?? []).filter((x) => x.id !== id));
+  forgetOpenDraft(id);
+  emit();
+  return true;
 }
 
 /**

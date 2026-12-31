@@ -46,6 +46,54 @@ function clientOpId(formData: FormData): string | null {
 }
 
 /**
+ * La commande vient d'un client EN ATTENTE : son `id` dans la file sert aussi
+ * de `client_op_id`. Un client en attente ne peut donc donner qu'UNE commande,
+ * même ouvert sur deux téléphones.
+ */
+type ParkedOrigin = { id: string; revision: string; name: string };
+
+function parkedOrigin(formData: FormData): ParkedOrigin | null {
+  const id = String(formData.get("parked_id") ?? "");
+  const revision = String(formData.get("parked_rev") ?? "");
+  if (!UUID.test(id) || !UUID.test(revision)) return null;
+  return { id, revision, name: String(formData.get("customer_name") ?? "").trim() };
+}
+
+/**
+ * Pourquoi ce client ne peut plus être enregistré depuis cette saisie, ou
+ * `null` : un collègue l'a déjà enregistré, ou a modifié sa saisie depuis.
+ * Retiré de la file sans commande : la saisie reste valable.
+ */
+async function parkedRefusal(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  parked: ParkedOrigin,
+  userId: string,
+): Promise<ActionResult | null> {
+  const { data: order, error: orderError } = await supabase
+    .from("orders")
+    .select("created_by")
+    .eq("client_op_id", parked.id)
+    .maybeSingle();
+  if (orderError) return { ok: false, error: "errors.generic" };
+  const values = { name: parked.name };
+  if (order) {
+    // La même personne : un renvoi après une réponse perdue, c'est un succès.
+    return order.created_by === userId
+      ? null
+      : { ok: false, error: "orders.parked.alreadySaved", values };
+  }
+  const { data: row, error } = await supabase
+    .from("parked_orders")
+    .select("revision")
+    .eq("id", parked.id)
+    .maybeSingle();
+  if (error) return { ok: false, error: "errors.generic" };
+  return row && row.revision !== parked.revision
+    ? { ok: false, error: "orders.parked.changed", values }
+    : null;
+}
+
+/**
  * Traduit un conflit de réservation, ou rend `null` si l'erreur est autre.
  *
  * Les fonctions SQL retraduisent la violation d'exclusion en nommant la pièce
@@ -244,6 +292,12 @@ export async function createOrder(formData: FormData): Promise<ActionResult> {
   const input = parsed.input;
   const supabase = await createClient();
 
+  const parked = parkedOrigin(formData);
+  if (parked) {
+    const refusal = await parkedRefusal(supabase, parked, profile.id);
+    if (refusal) return refusal;
+  }
+
   const args = {
     p_customer_name: input.customer_name,
     // Vide = pas de numéro : la fonction SQL le ramène à NULL.
@@ -260,7 +314,7 @@ export async function createOrder(formData: FormData): Promise<ActionResult> {
 
   // Commande PROVISOIRE, saisie hors ligne : son identifiant empêche qu'un
   // renvoi n'en crée une seconde (`create_order_once`).
-  const opId = clientOpId(formData);
+  const opId = parked?.id ?? clientOpId(formData);
   const { data: created, error } = opId
     ? await supabase.rpc("create_order_once", { p_client_op_id: opId, ...args })
     : await supabase.rpc("create_order", args);
@@ -272,13 +326,26 @@ export async function createOrder(formData: FormData): Promise<ActionResult> {
     if (opId && error.code === UNIQUE_VIOLATION) {
       const { data: existing } = await supabase
         .from("orders")
-        .select("id")
+        .select("id, created_by")
         .eq("client_op_id", opId)
         .maybeSingle();
       if (!existing) return { ok: false, error: "errors.generic" };
+      if (parked && existing.created_by !== profile.id) {
+        return {
+          ok: false,
+          error: "orders.parked.alreadySaved",
+          values: { name: parked.name },
+        };
+      }
       return { ok: true, id: existing.id };
     }
     return orderWriteError(error);
+  }
+
+  // La commande existe : le client quitte la file, pour toute l'équipe. Un
+  // échec ici ne la défait pas ; le téléphone le retire à son tour (`settle`).
+  if (parked) {
+    await supabase.from("parked_orders").delete().eq("id", parked.id);
   }
 
   // « Allez validé » / « Retour validé » cochés DÈS la saisie — son AppSheet

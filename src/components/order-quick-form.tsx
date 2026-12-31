@@ -69,15 +69,17 @@ import {
   unitIdsIn,
   type DraftLine,
 } from "@/lib/order-draft";
-import { isNetworkError, localAvailability, queueOp } from "@/lib/offline/outbox";
+import { getOutbox, isNetworkError, localAvailability, queueOp } from "@/lib/offline/outbox";
 import { fieldErrorsOf, orderSchema } from "@/lib/validation/orders";
 import { defaultWindow } from "@/lib/rental-range";
 import { createMemoryStore } from "@/lib/device-setting";
 import {
   getParked,
+  openParked,
   park,
   parkedHolds,
-  take as takeParked,
+  settle,
+  syncParked,
   useParked,
   type ParkedDraft,
 } from "@/lib/parked-drafts";
@@ -402,7 +404,7 @@ export function OrderQuickForm({
   const draft = frozen ?? (localReady ? live : EMPTY_DRAFT);
 
   function updateDraft(patch: Partial<QuickDraft>) {
-    store.set(withAutoPrice({ ...store.get(), ...patch }));
+    store.set(withAutoPrice({ ...store.get(), ...patch, parkedEdited: true }));
   }
 
   const [showDates, setShowDates] = useState(false);
@@ -458,7 +460,13 @@ export function OrderQuickForm({
   // en base, mais deux clients de la boutique ne prennent pas la même veste.
   // Saisie d'une nouvelle commande seulement.
   const parkedAll = useParked();
-  const parked = edit ? NO_PARKED : parkedAll;
+  // Celui qui est OUVERT ici reste dans la file, mais ses pièces ne sont pas
+  // prises par un autre, et sa puce n'aurait rien à rouvrir.
+  const openId = draft.parkedId;
+  const parked = useMemo(
+    () => (edit ? NO_PARKED : parkedAll.filter((p) => p.id !== openId)),
+    [edit, parkedAll, openId],
+  );
   const [discarding, setDiscarding] = useState<ParkedDraft | null>(null);
   const cleaningBuffer = settings.cleaning_buffer_days;
   const holds = useMemo(
@@ -804,29 +812,33 @@ export function OrderQuickForm({
   }
 
   /**
-   * Reprend un client en attente ; celui en cours, s'il y en a un, prend sa
-   * place. `savedName` : la commande qu'on vient d'enregistrer, pour le dire.
+   * Ouvre un client en attente — il reste dans la file ; celui en cours, s'il y
+   * en a un, y retourne. `savedName` : la commande qu'on vient d'enregistrer,
+   * pour le dire.
    */
   async function resumeParked(id: string, savedName?: string, savedId?: number) {
     const savedOptions = savedToastOptions(savedId);
-    const taken = await takeParked(id);
-    if (!taken.ok) {
+    const opened = await openParked(id);
+    if (!opened.ok) {
       if (savedName) {
         toast.success(t("orders.quick.savedToast", { name: savedName }), savedOptions);
       }
-      toast.error(
-        t(taken.error === "taken" ? "orders.parked.takenError" : "orders.parked.offlineError"),
-      );
+      toast.error(t("orders.parked.takenError"));
       return;
     }
-    const next = taken.draft;
-    // Lu APRÈS la reprise : ce qu'on a tapé pendant l'attente n'est pas perdu.
+    const next = opened.draft;
+    // Lu APRÈS l'ouverture : ce qu'on a tapé pendant l'attente n'est pas perdu.
     const current = store.get();
-    // Une saisie sans nom n'est pas perdue : sa puce dira « ? ».
-    if (isDirty(current)) {
-      park(current.customerName.trim() ? current : { ...current, customerName: "?" });
+    // Déjà ouvert ici, et personne ne l'a changé ailleurs : la saisie en cours
+    // est la bonne, avec ce qui n'a pas encore été remis en attente.
+    const same = current.parkedId === id && current.parkedRev === next.parkedRev;
+    if (!same) {
+      // Une saisie sans nom n'est pas perdue : sa puce dira « ? ».
+      if (isDirty(current)) {
+        park(current.customerName.trim() ? current : { ...current, customerName: "?" });
+      }
+      store.set(next);
     }
-    store.set(next);
     setAttempted(false);
     setServerIssue(null);
     setGeneralError(null);
@@ -850,13 +862,17 @@ export function OrderQuickForm({
    * `false` si personne n'attend.
    *
    * Seuls comptent les clients que CETTE personne a mis en attente : ceux
-   * d'un collègue restent à lui, on ne les lui prend pas en enregistrant.
+   * d'un collègue restent à lui, on ne les lui prend pas en enregistrant. Ni
+   * ceux dont la commande attend le réseau : ils sont servis.
    */
-  function continueWithWaiting(
+  async function continueWithWaiting(
     savedName: string,
     { savedId, fullNavigation = false }: { savedId?: number; fullNavigation?: boolean } = {},
-  ): boolean {
-    const waiting = getParked().filter((p) => p.mine);
+  ): Promise<boolean> {
+    const queued = new Set(
+      (await getOutbox()).flatMap(({ op }) => (op.kind === "order" ? [op.opId] : [])),
+    );
+    const waiting = getParked().filter((p) => p.mine && !queued.has(p.id));
     if (waiting.length === 0) return false;
     reset(false);
     setShowDates(false);
@@ -1347,7 +1363,9 @@ export function OrderQuickForm({
     const typed = store.get();
     // Identifiant tiré UNE fois : en ligne comme en file. Si la réponse se
     // perd après que la base a créé la commande, le renvoi ne la recrée pas.
-    const opId = crypto.randomUUID();
+    // Un client EN ATTENTE a déjà le sien : une seule commande par client.
+    const parkedId = edit ? null : typed.parkedId;
+    const opId = parkedId ?? crypto.randomUUID();
     const formData = new FormData();
     formData.set("locale", locale);
     // « Enregistrer » d'une NOUVELLE commande : l'action redirige elle-même
@@ -1355,7 +1373,9 @@ export function OrderQuickForm({
     // ou choisissent leur page : ils veulent le résultat.
     // Des clients attendent : la saisie choisit elle-même où aller (voir
     // `continueWithWaiting`), l'action ne redirige donc pas.
-    const redirects = !edit && !another && !getParked().some((p) => p.mine);
+    // Un client en attente enregistré doit aussi quitter la file du téléphone.
+    const redirects =
+      !edit && !another && !parkedId && !getParked().some((p) => p.mine);
     if (!redirects) formData.set("return_id", "1");
     if (edit) formData.set("id", String(edit.orderId));
     formData.set("customer_name", draft.customerName);
@@ -1372,6 +1392,10 @@ export function OrderQuickForm({
     formData.set("lines", JSON.stringify(toPayload(lines)));
     if (edit) formData.set("expected_version", String(edit.version));
     else formData.set("client_op_id", opId);
+    if (parkedId) {
+      formData.set("parked_id", parkedId);
+      formData.set("parked_rev", typed.parkedRev ?? "");
+    }
     const name = draft.customerName.trim();
 
     /**
@@ -1418,7 +1442,7 @@ export function OrderQuickForm({
         t("offline.orderTitle", { name, date: formatDate(draft.eventDate, locale) }),
       );
       setFrozen(null);
-      if (!another && continueWithWaiting(name, { fullNavigation: true })) {
+      if (!another && (await continueWithWaiting(name, { fullNavigation: true }))) {
         toast(t("offline.queuedToast"));
         return;
       }
@@ -1450,6 +1474,8 @@ export function OrderQuickForm({
       };
       let result: Awaited<ReturnType<typeof createOrder>>;
       try {
+        // Sa dernière modification d'abord : la base compare les versions.
+        if (parkedId) await syncParked(parkedId);
         result = await (edit ? updateOrder(formData) : createOrder(formData));
       } catch (error) {
         // La redirection de l'action passe par ici sous forme d'erreur
@@ -1487,7 +1513,19 @@ export function OrderQuickForm({
       // Les pièces qu'on vient de réserver ne sont plus libres : le client suivant,
       // souvent aux mêmes dates, ne doit pas se les voir proposer.
       if (result.ok) setRecheck((n) => n + 1);
-      if (result.ok && !another && continueWithWaiting(name, { savedId: result.id })) return;
+      if (result.ok && parkedId) settle(parkedId);
+      if (result.ok && !another && (await continueWithWaiting(name, { savedId: result.id }))) return;
+      if (result.ok && !another && result.id) {
+        // Plus personne n'attend : le bon à imprimer, comme la redirection de
+        // `createOrder`.
+        reset(false);
+        router.push(
+          saleOnly
+            ? `/commandes/${result.id}`
+            : `/imprimer/commande/${result.id}?nouvelle=1`,
+        );
+        return;
+      }
       if (result.ok) {
         // « Enregistrer » seul est redirigé par l'action : ici, c'est
         // « + Autre » — même mariage, client suivant : on garde la date.
