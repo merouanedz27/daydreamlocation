@@ -289,6 +289,8 @@
     "printNamed": "Bon de location de {name}",
     "messageNamed": "Envoyer un SMS à {name}",
     "messageCustomer": "Envoyer un SMS",
+    "whatsappNamed": "Écrire à {name} sur WhatsApp",
+    "whatsappCustomer": "Écrire sur WhatsApp",
     "checkedToast": "{label} — {name}",
     "countTotal": "{count, plural, =0 {Aucune commande} =1 {1 commande} other {{n} commandes}}",
     "selectAll": "Tout sélectionner",
@@ -764,8 +766,8 @@
     "termsFr": "Conditions de location — français",
     "termsAr": "Conditions de location — arabe",
     "termsHint": "Caution, retard, dégâts, nettoyage… Le bon imprime le texte de sa langue.",
-    "message": "Message au client (SMS)",
-    "messageHint": "Le bouton 💬 ouvre l'application Messages avec ce texte déjà rempli. Champs remplacés : {fields}. Vide : le SMS s'ouvre sans texte.",
+    "message": "Message au client (SMS et WhatsApp)",
+    "messageHint": "Les boutons SMS et WhatsApp s'ouvrent avec ce texte déjà rempli. Champs remplacés : {fields}. Vide : ils s'ouvrent sans texte.",
     "messagePlaceholder": "Bonjour '{nom}', votre tenue pour le '{date}' est prête. Retrait le '{retrait}', retour le '{retour}'. Reste à payer : '{reste}'. DayDream Location",
     "saved": "Informations de la boutique enregistrées."
   },
@@ -841,6 +843,7 @@
   },
   "print": {
     "share": "Partager",
+    "sendToCustomer": "Envoyer le ticket au client",
     "preparing": "Préparation du PDF…",
     "print": "Imprimer",
     "slipButton": "Bon de location",

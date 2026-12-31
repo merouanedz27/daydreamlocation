@@ -4,7 +4,13 @@ import { createContext, useContext } from "react";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { MessageCircle } from "lucide-react";
-import { fillMessage, smsHref, type MessageOrder } from "@/lib/customer-message";
+import { WhatsappIcon } from "@/components/ticket-icons";
+import {
+  fillMessage,
+  smsHref,
+  whatsappHref,
+  type MessageOrder,
+} from "@/lib/customer-message";
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/i18n/routing";
 
@@ -26,18 +32,20 @@ export function CustomerMessageProvider({
 }
 
 /**
- * 💬 : ouvre l'application Messages (SMS) sur le numéro du client, le message type déjà rempli
- * avec SA commande. Rien ne part sans que l'employé appuie sur Envoyer.
+ * 💬 : ouvre l'application Messages (SMS) ou WhatsApp sur le numéro du client, le message
+ * type déjà rempli avec SA commande. Rien ne part sans que l'employé appuie sur Envoyer.
  */
 export function MessageButton({
   order,
   phone,
+  channel = "sms",
   className,
   children,
   ...rest
 }: Omit<React.ComponentProps<"a">, "href"> & {
   order: MessageOrder;
   phone: string;
+  channel?: "sms" | "whatsapp";
   className?: string;
   /** Contenu à la place de l'icône seule (bouton de la fiche). */
   children?: React.ReactNode;
@@ -45,19 +53,25 @@ export function MessageButton({
   const t = useTranslations();
   const { locale } = useParams<{ locale: Locale }>();
   const template = useContext(CustomerMessageContext);
+  const text = template ? fillMessage(template, order, locale) : "";
+  const whatsapp = channel === "whatsapp";
+  const Icon = whatsapp ? WhatsappIcon : MessageCircle;
 
   return (
     <a
       {...rest}
-      href={smsHref(phone, template ? fillMessage(template, order, locale) : "")}
-      aria-label={t("orders.messageNamed", { name: order.customer_name })}
+      href={whatsapp ? whatsappHref(phone, text) : smsHref(phone, text)}
+      {...(whatsapp && { target: "_blank", rel: "noopener noreferrer" })}
+      aria-label={t(whatsapp ? "orders.whatsappNamed" : "orders.messageNamed", {
+        name: order.customer_name,
+      })}
       className={cn(
         !children &&
           "press text-muted-foreground hover:text-foreground hover:bg-muted active:bg-muted flex size-11 shrink-0 items-center justify-center rounded-full",
         className,
       )}
     >
-      {children ?? <MessageCircle className="size-5" aria-hidden />}
+      {children ?? <Icon className="size-5" aria-hidden />}
     </a>
   );
 }

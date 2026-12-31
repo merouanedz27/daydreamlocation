@@ -15,10 +15,14 @@ type TicketPdf = {
   file: File | null;
   /** Les MÊMES photos, une par ticket, dans l'ordre de la page. */
   images: string[] | null;
+  /** Le ticket CLIENT seul, en image, sans la partie retouche du tailleur. */
+  customerFile: File | null;
   failed: boolean;
 };
 
-const Context = createContext<TicketPdf>({ file: null, images: null, failed: false });
+const EMPTY: TicketPdf = { file: null, images: null, customerFile: null, failed: false };
+
+const Context = createContext<TicketPdf>(EMPTY);
 
 export const useTicketPdf = () => useContext(Context);
 
@@ -42,18 +46,18 @@ export function TicketPdfProvider({
   fileName: string;
   children: React.ReactNode;
 }) {
-  const [state, setState] = useState<TicketPdf>({ file: null, images: null, failed: false });
+  const [state, setState] = useState<TicketPdf>(EMPTY);
 
   useEffect(() => {
     let cancelled = false;
     let urls: string[] = [];
     buildPdf(fileName)
-      .then(({ file, blobs }) => {
+      .then(({ file, blobs, customerFile }) => {
         urls = blobs.map((b) => URL.createObjectURL(b));
         if (cancelled) urls.forEach((u) => URL.revokeObjectURL(u));
-        else setState({ file, images: urls, failed: false });
+        else setState({ file, images: urls, customerFile, failed: false });
       })
-      .catch(() => !cancelled && setState({ file: null, images: null, failed: true }));
+      .catch(() => !cancelled && setState({ ...EMPTY, failed: true }));
     return () => {
       cancelled = true;
       urls.forEach((u) => URL.revokeObjectURL(u));
@@ -63,7 +67,9 @@ export function TicketPdfProvider({
   return <Context.Provider value={state}>{children}</Context.Provider>;
 }
 
-async function buildPdf(fileName: string): Promise<{ file: File; blobs: Blob[] }> {
+async function buildPdf(
+  fileName: string,
+): Promise<{ file: File; blobs: Blob[]; customerFile: File | null }> {
   const [{ toCanvas }, { PDFDocument }] = await Promise.all([
     import("html-to-image"),
     import("pdf-lib"),
@@ -83,10 +89,7 @@ async function buildPdf(fileName: string): Promise<{ file: File; blobs: Blob[] }
   const blobs: Blob[] = [];
 
   for (const ticket of Array.from(document.querySelectorAll<HTMLElement>("[data-ticket]"))) {
-    const canvas = await snapshot(ticket, toCanvas);
-    const blob = await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob"))), "image/jpeg", 0.92),
-    );
+    const blob = await toJpeg(await snapshot(ticket, toCanvas));
     blobs.push(blob);
     const image = await pdf.embedJpg(await blob.arrayBuffer());
     const page = pdf.addPage(PAGE_PT);
@@ -94,11 +97,30 @@ async function buildPdf(fileName: string): Promise<{ file: File; blobs: Blob[] }
     page.drawImage(image, { x: 0, y: 0, width: PAGE_PT[0], height: PAGE_PT[1] });
   }
 
+  // Pour le client : une IMAGE, qui s'affiche dans la discussion sans rien
+  // ouvrir. Sans partie à détacher, c'est la même photo ; sinon on la refait.
+  let customerFile: File | null = null;
+  const customer = document.querySelector<HTMLElement>('[data-ticket="customer"]');
+  if (customer) {
+    const index = Array.from(document.querySelectorAll("[data-ticket]")).indexOf(customer);
+    const photo = customer.querySelector("[data-shop-only]")
+      ? await toJpeg(await snapshot(customer, toCanvas, true))
+      : blobs[index];
+    customerFile = new File([photo], `${fileName}.jpg`, { type: "image/jpeg" });
+  }
+
   const bytes = await pdf.save();
   return {
+    customerFile,
     file: new File([bytes as BlobPart], `${fileName}.pdf`, { type: "application/pdf" }),
     blobs,
   };
+}
+
+function toJpeg(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob"))), "image/jpeg", 0.92),
+  );
 }
 
 /**
@@ -110,9 +132,12 @@ async function buildPdf(fileName: string): Promise<{ file: File; blobs: Blob[] }
 async function snapshot(
   ticket: HTMLElement,
   toCanvas: typeof import("html-to-image").toCanvas,
+  /** Sans ce qui ne regarde que la boutique (`data-shop-only`). */
+  forCustomer = false,
 ): Promise<HTMLCanvasElement> {
   const copy = ticket.cloneNode(true) as HTMLElement;
   copy.removeAttribute("data-ticket");
+  if (forCustomer) copy.querySelectorAll("[data-shop-only]").forEach((el) => el.remove());
   Object.assign(copy.style, {
     position: "fixed",
     top: "0",

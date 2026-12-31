@@ -26,6 +26,7 @@ import { Link } from "@/i18n/navigation";
 import { OrderCancelZone, OrderRestoreButton } from "@/components/order-cancel";
 import { OrderChecks } from "@/components/order-checks";
 import { MessageButton } from "@/components/customer-message";
+import { WhatsappIcon } from "@/components/ticket-icons";
 import { OrderDeleteZone } from "@/components/order-delete";
 import { OrderActionsMenu } from "@/components/order-actions-menu";
 import { CautionToggle, OrderPaymentDrawer } from "@/components/order-payment";
@@ -556,6 +557,14 @@ export default async function OrderPage({
                   <MessageButton order={order} phone={order.customer_phone}>
                     <MessageCircle className="size-4" aria-hidden />
                     {t("orders.messageCustomer")}
+                  </MessageButton>
+                </Button>
+              )}
+              {order.customer_phone && (
+                <Button asChild variant="outline" className="mt-2 h-11 w-full justify-start">
+                  <MessageButton order={order} phone={order.customer_phone} channel="whatsapp">
+                    <WhatsappIcon className="size-4" aria-hidden />
+                    {t("orders.whatsappCustomer")}
                   </MessageButton>
                 </Button>
               )}

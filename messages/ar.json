@@ -289,6 +289,8 @@
     "printNamed": "وصل الكراء لـ {name}",
     "messageNamed": "إرسال رسالة نصية إلى {name}",
     "messageCustomer": "رسالة نصية",
+    "whatsappNamed": "مراسلة {name} عبر واتساب",
+    "whatsappCustomer": "مراسلة عبر واتساب",
     "checkedToast": "{label} — {name}",
     "countTotal": "{count, plural, =0 {لا توجد طلبيات} =1 {طلبية واحدة} other {{n} طلبيات}}",
     "selectAll": "تحديد الكل",
@@ -764,8 +766,8 @@
     "termsFr": "شروط الكراء — بالفرنسية",
     "termsAr": "شروط الكراء — بالعربية",
     "termsHint": "الضمان، التأخير، الأضرار، التنظيف… يطبع الوصل النص الموافق للغته.",
-    "message": "رسالة إلى الزبون (SMS)",
-    "messageHint": "يفتح زر 💬 تطبيق الرسائل بهذا النص جاهزًا. الحقول المعوَّضة: {fields}. إن كان فارغًا تُفتح الرسالة بلا نص.",
+    "message": "رسالة إلى الزبون (SMS وواتساب)",
+    "messageHint": "يفتح زرّا SMS وواتساب بهذا النص جاهزًا. الحقول المعوَّضة: {fields}. إن كان فارغًا يُفتحان بلا نص.",
     "messagePlaceholder": "مرحبا '{nom}'، لباسك ليوم '{date}' جاهز. الاستلام يوم '{retrait}' والإرجاع يوم '{retour}'. المبلغ المتبقي: '{reste}'. DayDream Location",
     "saved": "تم حفظ معلومات المحل."
   },
@@ -841,6 +843,7 @@
   },
   "print": {
     "share": "مشاركة",
+    "sendToCustomer": "إرسال الوصل إلى الزبون",
     "preparing": "جارٍ تحضير PDF…",
     "print": "طباعة",
     "slipButton": "وصل الكراء",

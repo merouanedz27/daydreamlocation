@@ -30,6 +30,7 @@ export function TicketFrame({
   index,
   className,
   frameClassName,
+  forCustomer = false,
   children,
 }: {
   /** Rang du ticket dans la page : sa photo dans le PDF. */
@@ -37,6 +38,8 @@ export function TicketFrame({
   className?: string;
   /** Sur le cadre extérieur — le saut de page du 2ᵉ ticket. */
   frameClassName?: string;
+  /** Le ticket qu'on envoie au client, photographié à part (`ticket-pdf.tsx`). */
+  forCustomer?: boolean;
   children: React.ReactNode;
 }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -90,7 +93,7 @@ export function TicketFrame({
       >
         <PrintSheet
           ref={sheet}
-          data-ticket
+          data-ticket={forCustomer ? "customer" : ""}
           style={{ fontSize: "calc(10.5pt * var(--fit, 1))" }}
           className={cn(
             // Encre noire sur blanc, même en thème sombre : c'est du papier.

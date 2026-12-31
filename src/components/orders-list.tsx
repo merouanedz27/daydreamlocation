@@ -514,7 +514,10 @@ export function OrdersList({
         );
       case "message":
         return order.customer_phone ? (
-          <MessageButton order={order} phone={order.customer_phone} className="mx-auto" />
+          <span className="flex justify-center">
+            <MessageButton order={order} phone={order.customer_phone} />
+            <MessageButton order={order} phone={order.customer_phone} channel="whatsapp" />
+          </span>
         ) : (
           "—"
         );

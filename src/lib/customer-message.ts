@@ -2,8 +2,8 @@
  * Message au client — module PUR, importé des deux côtés.
  *
  * Le propriétaire écrit UN texte type dans « Boutique » ; chaque bouton 💬
- * le remplit avec la commande de sa ligne, puis ouvre l'application Messages sur le numéro
- * du client, message déjà tapé. L'employé n'a plus qu'à appuyer sur Envoyer.
+ * le remplit avec la commande de sa ligne, puis ouvre l'application Messages ou WhatsApp
+ * sur le numéro du client, message déjà tapé. L'employé n'a plus qu'à appuyer sur Envoyer.
  */
 import { formatDate, formatMoney } from "@/lib/format";
 import { internationalPhone } from "@/lib/phone";
@@ -53,4 +53,14 @@ export function smsHref(phone: string, text: string): string {
   return text
     ? `sms:+${international}?&body=${encodeURIComponent(text)}`
     : `sms:+${international}`;
+}
+
+/**
+ * Lien WhatsApp : ouvre la discussion du client, texte déjà rempli. `wa.me`
+ * veut le numéro international SANS « + ». Il ne transporte que du texte : le
+ * ticket part par la feuille de partage (`ticket-share.tsx`).
+ */
+export function whatsappHref(phone: string, text: string): string {
+  const url = `https://wa.me/${internationalPhone(phone)}`;
+  return text ? `${url}?text=${encodeURIComponent(text)}` : url;
 }

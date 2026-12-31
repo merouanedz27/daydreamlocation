@@ -70,11 +70,17 @@ export function OrderListRow({
   const late =
     order.picked_up && !order.returned && daysBetween(todayIso(), order.return_due_date) < 0;
   const shownDate = date === "return" ? order.return_due_date : order.event_date;
+  const collects = collect && (order.balance ?? 0) > 0;
+  // Appel, SMS et WhatsApp, plus les gestes de l'écran : au-delà de trois boutons,
+  // le nom prend sa propre ligne — à 390 px il ne lui restait presque rien.
+  const crowded =
+    (order.customer_phone ? 3 : 0) + [collects, verify, action].filter(Boolean).length > 3;
 
   return (
     <li
       className={cn(
         "flex items-center gap-1 overflow-hidden rounded-lg border",
+        crowded && "flex-wrap justify-end pb-1",
         // Vert : « c'est bon ». Le rouge reste réservé à l'argent dû ($).
         isVerified
           ? "bg-success/20 border-success/40 border-s-success border-s-4"
@@ -83,7 +89,10 @@ export function OrderListRow({
     >
       <Link
         href={`/commandes/${order.id}`}
-        className="press-row hover:bg-muted/60 flex min-h-14 min-w-0 flex-1 items-center gap-2 py-2 ps-3 pe-1"
+        className={cn(
+          "press-row hover:bg-muted/60 flex min-h-14 min-w-0 flex-1 items-center gap-2 py-2 ps-3 pe-1",
+          crowded && "basis-full",
+        )}
       >
         {/* Avec un bouton ✈ / ✓ en bout de ligne, la colonne d'icônes répète
             ce qu'il montre déjà : sa place revient au nom du client. */}
@@ -140,10 +149,11 @@ export function OrderListRow({
             <Phone className="size-5" aria-hidden />
           </a>
           <MessageButton order={order} phone={order.customer_phone} />
+          <MessageButton order={order} phone={order.customer_phone} channel="whatsapp" />
         </>
       )}
 
-      {collect && (order.balance ?? 0) > 0 && (
+      {collects && (
         <QuickCollect
           orderId={order.id}
           name={order.customer_name}

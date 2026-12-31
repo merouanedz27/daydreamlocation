@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { Loader2, Printer, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTicketPdf } from "@/components/ticket-pdf";
+import { WhatsappIcon } from "@/components/ticket-icons";
 import { shareFile } from "@/lib/share-file";
 
 /**
@@ -14,12 +15,16 @@ import { shareFile } from "@/lib/share-file";
  *
  * Le partage du PDF et l'impression directe sont deux actions distinctes.
  *
+ * « Envoyer au client » (le bon seulement) : son ticket SEUL, en image, par la
+ * même feuille de partage. L'employé choisit WhatsApp puis le client : aucun
+ * téléphone ne permet de présélectionner la discussion avec un fichier.
+ *
  * Le bouton attend que les photos soient prêtes (une seconde à l'ouverture) :
  * c'est ce qui garantit que l'aperçu et le PDF sont identiques.
  */
 export function TicketActions({ onUse }: { onUse?: () => void } = {}) {
   const t = useTranslations("print");
-  const { file, images, failed } = useTicketPdf();
+  const { file, images, customerFile, failed } = useTicketPdf();
   const ready = Boolean(file && images);
 
   async function share() {
@@ -48,7 +53,7 @@ export function TicketActions({ onUse }: { onUse?: () => void } = {}) {
   }
 
   return (
-    <div className="flex w-full items-center gap-2 lg:justify-between">
+    <div className="flex w-full flex-wrap items-center gap-2 lg:justify-between">
       <Button
         type="button"
         variant="outline"
@@ -74,6 +79,18 @@ export function TicketActions({ onUse }: { onUse?: () => void } = {}) {
         <Printer className="size-4" aria-hidden />
         {t("print")}
       </Button>
+
+      {customerFile && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => void shareFile(customerFile)}
+          className="h-11 basis-full text-sm"
+        >
+          <WhatsappIcon className="size-4" aria-hidden />
+          {t("sendToCustomer")}
+        </Button>
+      )}
     </div>
   );
 }

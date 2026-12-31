@@ -136,6 +136,18 @@ export const TiktokIcon = (p: P) => (
   </Icon>
 );
 
+/** La bulle au téléphone de WhatsApp. */
+export const WhatsappIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M3 21l1.7-4.6A9 9 0 1 1 8 19.6z" />
+    <path
+      stroke="none"
+      fill="currentColor"
+      d="M9.1 7.2c.3 0 .5.1.6.4l.7 1.7c.1.2 0 .5-.1.6l-.7.8c.6 1.3 1.6 2.3 3 2.9l.8-.9c.2-.2.4-.2.6-.1l1.7.8c.3.1.4.4.3.7-.2 1.2-1.2 1.9-2.3 1.8-3.5-.4-6.3-3.2-6.6-6.5 0-1.2.8-2.2 2-2.2z"
+    />
+  </Icon>
+);
+
 export const FacebookIcon = (p: P) => (
   <Icon {...p} stroke="none">
     <circle cx="12" cy="12" r="10" fill="currentColor" />

@@ -386,7 +386,7 @@ export default async function OrderSlipPage({
             Le saut de page est AVANT ce ticket, et lui seul : un saut APRÈS
             le premier, sur une feuille pile à sa hauteur, faisait sortir une
             page blanche entre les deux. */}
-        <TicketFrame index={1} frameClassName="print:break-before-page">
+        <TicketFrame index={1} forCustomer frameClassName="print:break-before-page">
           <TicketCard>
             {header}
             {cancelledBanner}
@@ -403,6 +403,7 @@ export default async function OrderSlipPage({
           {alterations.map((a) => (
             <section
               key={a.id}
+              data-shop-only
               style={{ fontSize: "6.5pt" }}
               className={cn(SERIF, "mt-[0.35em] shrink-0")}
             >
