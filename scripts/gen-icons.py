@@ -9,12 +9,17 @@ Le fichier n'existe qu'en blanc ; seule sa TRANSPARENCE sert, recolorée :
 - public/logo-white.png — blanc, rogné : les barres brunes (en-tête, atelier) ;
 - public/logo-ink.png   — encre #2B2119 : fonds clairs (connexion, pied de page) ;
 - public/logo-print.png — noir pur : les tickets imprimés ;
-- les icônes, la VESTE seule (le mot est illisible à 16 px) :
-  onglet = encre sur transparent ; écran d'accueil = blanc sur le brun des
-  barres (`--nav`, comme `theme_color`) — iOS noircit la transparence, et
-  Android découpe l'icône « maskable » dans un cercle : elle tient alors dans
-  la zone sûre de 80 % ; badge de notification = blanc sur transparent
+- le badge de notification, la veste de ce logo en blanc sur transparent
   (Android n'en garde que la forme).
+
+Les ICÔNES ne viennent PAS de ce logo : elles gardent la veste NOIRE d'origine,
+`scripts/assets/suit-black.png`, à la demande du propriétaire. Onglet = noire
+sur transparent ; écran d'accueil = noire sur BLANC, jamais sur le brun des
+barres. iOS noircit la transparence, et Android découpe l'icône « maskable »
+dans un cercle : elle tient alors dans la zone sûre de 80 %.
+
+Une icône qui change prend un NOUVEAU nom de fichier (ici et dans
+`manifest.ts`, `sw.ts`) : sinon les téléphones gardent l'ancienne en cache.
 """
 from pathlib import Path
 
@@ -29,7 +34,7 @@ ALPHA = SOURCE.split()[3]
 INK = (0x2B, 0x21, 0x19)
 BLACK = (0, 0, 0)
 WHITE_RGB = (255, 255, 255)
-NAV = (0x6B, 0x4F, 0x3A, 255)
+WHITE = (255, 255, 255, 255)
 
 
 def tinted(alpha: Image.Image, rgb) -> Image.Image:
@@ -56,8 +61,10 @@ draw.rectangle((D_LEFT, 0, SUIT_RIGHT, D_TOP), fill=255)
 draw.rectangle((D_LEFT, D_BOTTOM, SUIT_RIGHT, ALPHA.height), fill=255)
 suit_alpha = Image.new("L", ALPHA.size, 0)
 suit_alpha.paste(ALPHA, (0, 0), mask)
-SUIT_INK = tinted(suit_alpha, INK)
 SUIT_WHITE = tinted(suit_alpha, WHITE_RGB)
+
+# --- La veste noire des icônes ----------------------------------------------------
+SUIT_BLACK = Image.open(ROOT / "scripts" / "assets" / "suit-black.png").convert("RGBA")
 
 
 def square(art: Image.Image, size: int, padding: float, background) -> Image.Image:
@@ -80,16 +87,16 @@ icons = PUBLIC / "icons"
 icons.mkdir(exist_ok=True)
 
 # Onglet du navigateur.
-square(SUIT_INK, 256, 0.02, TRANSPARENT).save(app / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
-square(SUIT_INK, 96, 0.02, TRANSPARENT).save(app / "icon.png", optimize=True)
+square(SUIT_BLACK, 256, 0.02, TRANSPARENT).save(app / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
+square(SUIT_BLACK, 96, 0.02, TRANSPARENT).save(app / "icon.png", optimize=True)
 
-# Écran d'accueil : la veste blanche sur le brun des barres.
-square(SUIT_WHITE, 180, 0.14, NAV).convert("RGB").save(app / "apple-icon.png", optimize=True)
-square(SUIT_WHITE, 192, 0.14, NAV).convert("RGB").save(icons / "suit-192.png", optimize=True)
-square(SUIT_WHITE, 512, 0.14, NAV).convert("RGB").save(icons / "suit-512.png", optimize=True)
-square(SUIT_WHITE, 512, 0.24, NAV).convert("RGB").save(icons / "suit-maskable-512.png", optimize=True)
+# Écran d'accueil : la veste noire sur blanc.
+square(SUIT_BLACK, 180, 0.12, WHITE).convert("RGB").save(app / "apple-icon.png", optimize=True)
+square(SUIT_BLACK, 192, 0.12, WHITE).convert("RGB").save(icons / "suit-black-192.png", optimize=True)
+square(SUIT_BLACK, 512, 0.12, WHITE).convert("RGB").save(icons / "suit-black-512.png", optimize=True)
+square(SUIT_BLACK, 512, 0.22, WHITE).convert("RGB").save(icons / "suit-black-maskable-512.png", optimize=True)
 
 # Badge des notifications Android : la forme seule.
 square(SUIT_WHITE, 96, 0.04, TRANSPARENT).save(icons / "badge-96.png", optimize=True)
 
-print("OK", SUIT_INK.size)
+print("OK", SUIT_BLACK.size)

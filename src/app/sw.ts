@@ -80,7 +80,7 @@ self.addEventListener("push", (event) => {
     Promise.all([
       self.registration.showNotification(message.title ?? "DayDream Location", {
         body: message.body,
-        icon: "/icons/suit-192.png",
+        icon: "/icons/suit-black-192.png",
         // Barre d'état Android : seule la transparence compte. Une icône
         // opaque y devient un carré blanc — d'où cette silhouette blanche.
         badge: "/icons/badge-96.png",
