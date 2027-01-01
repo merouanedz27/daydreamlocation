@@ -238,6 +238,22 @@ begin
 end $$;
 
 -- --- résultats ---------------------------------------------------------------
+-- Supprimé = désactivé pour de bon : la ligne reste, mais ne se réactive pas.
+do $$
+declare v uuid := pg_temp.make_user('teamtest-supprime@daydream.test');
+begin
+  update public.profiles set is_active = true where id = v;
+  update public.profiles set is_active = false, removed_at = now() where id = v;
+  perform pg_temp.check('membre supprimé : la ligne reste', '1',
+    (select count(*)::text from public.profiles where id = v and removed_at is not null));
+  begin
+    update public.profiles set is_active = true where id = v;
+    perform pg_temp.check('membre supprimé : réactivation refusée', 'refusée', 'acceptée');
+  exception when check_violation then
+    perform pg_temp.check('membre supprimé : réactivation refusée', 'refusée', 'refusée');
+  end;
+end $$;
+
 select
   case when ok then 'OK  ' else 'ÉCHEC' end as resultat,
   step, attendu, obtenu

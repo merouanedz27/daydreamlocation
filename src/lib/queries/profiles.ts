@@ -27,6 +27,8 @@ export async function getTeam(): Promise<Member[]> {
   const { data, error } = await supabase
     .from("profiles")
     .select("id, full_name, email, role, pay_type, is_active, created_at")
+    // Supprimé : sa ligne ne sert plus qu'à l'historique.
+    .is("removed_at", null)
     .order("is_active", { ascending: false })
     .order("full_name");
 

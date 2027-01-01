@@ -10,6 +10,7 @@ import {
   MoreVertical,
   ShieldCheck,
   ShieldOff,
+  Trash2,
   UserCheck,
   UserX,
 } from "lucide-react";
@@ -34,6 +35,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import {
+  removeMember,
   resetMemberPassword,
   setMemberActive,
   setMemberRole,
@@ -48,7 +50,7 @@ import type { Locale } from "@/i18n/routing";
 
 type Pending =
   | { kind: "role"; member: Member; role: MemberRole }
-  | { kind: "active" | "password"; member: Member }
+  | { kind: "active" | "password" | "remove"; member: Member }
   | null;
 
 /**
@@ -58,10 +60,9 @@ type Pending =
  * Jamais un `<table>` : à 390 px il déborderait, et c'est une liste de quatre
  * ou cinq lignes lue au pouce.
  *
- * AUCUNE SUPPRESSION, et ce n'est pas un oubli. `orders.created_by` et
- * `expenses.created_by` pointent sur `profiles` sans clause `on delete` :
- * supprimer un compte heurterait ces clés étrangères. Surtout, l'historique
- * doit continuer de dire qui a saisi quoi. Un départ se DÉSACTIVE.
+ * SUPPRIMER retire le membre de la liste et coupe son accès pour de bon, mais
+ * sa ligne reste en base (`removed_at`) : l'historique doit continuer de dire
+ * qui a saisi quoi. DÉSACTIVER reste le geste qui se défait.
  *
  * Les retours passent par des toasts : succès, et erreurs sans champ à
  * corriger. Une erreur de CHAMP reste sous le champ.
@@ -98,7 +99,7 @@ export function TeamList({
    */
   const openingDrawer = useRef(false);
 
-  function open(kind: "active" | "password", member: Member) {
+  function open(kind: "active" | "password" | "remove", member: Member) {
     openingDrawer.current = true;
     setPending({ kind, member });
   }
@@ -257,6 +258,15 @@ export function TeamList({
                       )}
                       {member.is_active ? t("team.deactivate") : t("team.activate")}
                     </DropdownMenuItem>
+
+                    <DropdownMenuItem
+                      className="min-h-11"
+                      variant="destructive"
+                      onSelect={() => open("remove", member)}
+                    >
+                      <Trash2 className="size-4" aria-hidden />
+                      {t("team.remove")}
+                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
@@ -321,6 +331,22 @@ export function TeamList({
           } else {
             toast.error(t(result.error));
           }
+        }}
+      />
+
+      <ConfirmDialog
+        open={pending?.kind === "remove"}
+        onOpenChange={(next) => !next && setPending(null)}
+        tone="danger"
+        icon={<Trash2 className="size-4" />}
+        title={target ? t("team.removeTitle", { name: target.full_name }) : ""}
+        description={t("team.removeBody")}
+        confirmLabel={t("common.delete")}
+        onConfirm={async () => {
+          if (!target) return;
+          const result = await removeMember(payload(target, {}));
+          if (result.ok) toast.success(t("team.removedToast", { name: target.full_name }));
+          else toast.error(t(result.error));
         }}
       />
 

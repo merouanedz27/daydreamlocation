@@ -25,7 +25,7 @@ function resolveLocale(value: FormDataEntryValue | null): Locale {
 const RAISE_EXCEPTION = "P0001";
 
 /**
- * Préambule commun aux quatre actions : session, rôle, et cible valide.
+ * Préambule commun à ces actions : session, rôle, et cible valide.
  *
  * Le contrôle de rôle est refait ICI même si la page porte déjà
  * `requireOwner` : une Server Action est un point d'entrée réseau à part
@@ -230,6 +230,56 @@ export async function setMemberActive(formData: FormData): Promise<ActionResult>
   }
 
   revalidatePath(`/${locale}/equipe`);
+  return { ok: true };
+}
+
+/**
+ * Supprime un membre : il quitte la liste et ne peut plus se connecter.
+ *
+ * Sa ligne `profiles` RESTE (`removed_at`) : ses commandes et ses frais gardent
+ * son nom, et un vrai DELETE emporterait ses présences et ses paies. Écrit avec
+ * l'identité de l'administrateur, donc validé par `profiles_update_owner` et
+ * par le garde-fou du dernier administrateur.
+ *
+ * Côté GoTrue, le compte est banni et son adresse LIBÉRÉE : la même personne
+ * peut être ajoutée de nouveau plus tard, avec un compte neuf.
+ */
+export async function removeMember(formData: FormData): Promise<ActionResult> {
+  const locale = resolveLocale(formData.get("locale"));
+  const targetId = String(formData.get("id") ?? "");
+
+  const allowed = await guard(targetId);
+  if (!allowed.ok) return { ok: false, error: allowed.error };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("profiles")
+    .update({ is_active: false, removed_at: new Date().toISOString() })
+    .eq("id", targetId)
+    .is("removed_at", null)
+    .select("id")
+    .maybeSingle();
+
+  if (error) return { ok: false, error: dbError(error) };
+  if (!data) return { ok: false, error: "errors.generic" };
+
+  // L'accès aux données est DÉJÀ coupé par `is_active` : un échec ici laisse
+  // seulement l'adresse occupée, il n'annule pas la suppression.
+  try {
+    const admin = createAdminClient();
+    const { error: authError } = await admin.auth.admin.updateUserById(targetId, {
+      ban_duration: "876000h",
+      email: `supprime-${targetId}@example.invalid`,
+      email_confirm: true,
+    });
+    if (authError) console.error("[equipe] adresse non libérée", authError);
+  } catch (authError) {
+    console.error("[equipe] adresse non libérée", authError);
+  }
+
+  revalidatePath(`/${locale}/equipe`);
+  revalidatePath(`/${locale}/pointage`);
+  revalidatePath(`/${locale}/parametres`);
   return { ok: true };
 }
 

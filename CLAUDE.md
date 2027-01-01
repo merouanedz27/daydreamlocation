@@ -191,3 +191,5 @@ supabase/migrations/
   `mark_altered()`, qui ne rendent ni prix ni téléphone.
 
 Pas d'inscription publique : les comptes sont créés par le propriétaire.
+Supprimer un membre = `profiles.removed_at` (jamais un DELETE : la cascade effacerait ses présences et
+ses paies) ; son adresse est libérée dans `auth.users`.
