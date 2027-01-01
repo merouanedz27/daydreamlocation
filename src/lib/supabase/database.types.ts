@@ -52,6 +52,35 @@ export type Database = {
           },
         ];
       };
+      app_activity: {
+        Row: {
+          user_id: string;
+          day: string;
+          first_seen: string;
+          last_seen: string;
+        };
+        Insert: {
+          user_id: string;
+          day: string;
+          first_seen?: string;
+          last_seen?: string;
+        };
+        Update: {
+          user_id?: string;
+          day?: string;
+          first_seen?: string;
+          last_seen?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "app_activity_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       article_model_parts: {
         Row: {
           model_id: number;
@@ -1236,6 +1265,10 @@ export type Database = {
           p_phones: string[];
         };
         Returns: string;
+      };
+      touch_activity: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
       };
       undo_altered: {
         Args: {

@@ -398,6 +398,32 @@ export async function localAvailability(
 }
 
 /**
+ * Avant de changer de compte : les gestes en attente partent sous le nom de
+ * celui qui les a faits. Rend la raison (clé i18n) si on ne peut pas changer —
+ * hors ligne, ou s'il reste un geste que `dropOtherUsers` effacerait — et
+ * `null` si tout est prêt.
+ *
+ * `userId` et `locale` : l'atelier ne monte pas `<OfflineSync>`, le contexte
+ * peut donc manquer.
+ */
+export async function readyToSwitch(userId: string, locale: string): Promise<string | null> {
+  if (!navigator.onLine) return "accounts.offline";
+  setOfflineContext({ userId, locale });
+  await flushOutbox();
+  const left = (await getOutbox()).filter((i) => i.userId === userId);
+  if (left.some((i) => i.status === "rejected")) return "accounts.rejectedWork";
+  return left.length > 0 ? "accounts.pendingWork" : null;
+}
+
+/**
+ * Après un changement de compte : catalogue et écrans gardés étaient ceux de
+ * l'autre. La file est déjà vide (`readyToSwitch`), la saisie en cours reste.
+ */
+export async function forgetAccountData(): Promise<void> {
+  await Promise.all([idbSet(CATALOG, undefined), clearPages()]);
+}
+
+/**
  * Déconnexion : un dernier envoi si le réseau le permet, puis tout s'efface —
  * file, catalogue ET écrans gardés : les téléphones des clients n'ont rien à
  * faire sur un appareil partagé. Rend le nombre de gestes perdus (encore en

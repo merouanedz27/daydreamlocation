@@ -19,8 +19,8 @@ import {
   Settings,
   TrendingUp,
   Undo2,
-  User,
   Users,
+  ArrowLeftRight,
 } from "lucide-react";
 import Image from "next/image";
 import { useRef, useState } from "react";
@@ -28,6 +28,7 @@ import { useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
 import { Link, usePathname } from "@/i18n/navigation";
 import { AccountSheet } from "@/components/account-sheet";
+import { AccountSwitcher } from "@/components/account-switcher";
 import { HeaderSearch } from "@/components/header-search";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { InstallHelpDrawer, useInstallApp } from "@/components/install-app";
@@ -46,17 +47,24 @@ import { clearOfflineData } from "@/lib/offline/outbox";
 import { OfflineBadge } from "@/components/offline-sync";
 import { detachPush } from "@/lib/notifications/browser";
 import { ThemeChoice } from "@/components/theme-choice";
+import { UserAvatar } from "@/components/user-avatar";
+import type { DeviceAccount } from "@/lib/device-accounts";
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/i18n/routing";
 import logo from "../../public/logo-white.png";
 
 export function AppHeader({
+  userId,
+  accounts,
   fullName,
   roleLabel,
   showDashboard,
   pendingAlterations = 0,
   notifications,
 }: {
+  userId: string;
+  /** Les autres comptes gardés sur ce téléphone. */
+  accounts: DeviceAccount[];
   fullName: string;
   roleLabel: string;
   showDashboard: boolean;
@@ -68,6 +76,7 @@ export function AppHeader({
   const pathname = usePathname();
   const { locale } = useParams<{ locale: Locale }>();
   const [signOutOpen, setSignOutOpen] = useState(false);
+  const [switchOpen, setSwitchOpen] = useState(false);
   // Drapeau SYNCHRONE : il est lu par `onCloseAutoFocus` du menu, qui se
   // déclenche avant que React n'ait rendu le nouvel état. Un `useState` y
   // renverrait encore `false`.
@@ -208,6 +217,8 @@ export function AppHeader({
           {/* Téléphone : tiroir latéral. Bureau : le menu déroulant ci-dessous.
               Les deux ouvrent la MÊME confirmation de déconnexion. */}
           <AccountSheet
+            userId={userId}
+            onSwitch={() => setSwitchOpen(true)}
             fullName={fullName}
             roleLabel={roleLabel}
             showAdmin={showDashboard}
@@ -224,7 +235,7 @@ export function AppHeader({
                 size="icon"
                 className="text-nav-muted hover:bg-nav-foreground/8 hover:text-nav-foreground active:bg-nav-foreground/15 hidden size-10 md:inline-flex"
               >
-                <User className="size-5" aria-hidden />
+                <UserAvatar id={userId} name={fullName} className="size-8 text-xs" />
                 <span className="sr-only">{fullName}</span>
               </Button>
             </DropdownMenuTrigger>
@@ -250,6 +261,17 @@ export function AppHeader({
                 </span>
               </DropdownMenuLabel>
 
+              <DropdownMenuSeparator />
+
+              <DropdownMenuItem
+                onSelect={() => {
+                  openingSignOut.current = true;
+                  setSwitchOpen(true);
+                }}
+              >
+                <ArrowLeftRight className="size-4" aria-hidden />
+                {t("accounts.switch")}
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
 
               {moreLinks.map(({ href, icon: Icon, label, count }) => (
@@ -336,6 +358,13 @@ export function AppHeader({
       {/* Hors du menu et du tiroir compte, pour la même raison que la
           confirmation ci-dessous : ils se démontent en se fermant. */}
       <InstallHelpDrawer open={installApp.helpOpen} onOpenChange={installApp.setHelpOpen} />
+
+      <AccountSwitcher
+        open={switchOpen}
+        onOpenChange={setSwitchOpen}
+        current={{ id: userId, name: fullName }}
+        accounts={accounts}
+      />
 
       {/* POURQUOI CONFIRMER UNE DÉCONNEXION, QUI NE DÉTRUIT RIEN
           Parce qu'ici elle ne se rattrape pas toute seule : il n'y a pas

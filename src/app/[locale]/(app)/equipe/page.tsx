@@ -3,7 +3,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { MemberForm } from "@/components/member-form";
 import { TeamList } from "@/components/team-list";
 import { requireOwner } from "@/lib/auth";
-import { getTeam } from "@/lib/queries/profiles";
+import { getTeam, getTodayActivity } from "@/lib/queries/profiles";
 import { matchesSearch } from "@/lib/search";
 import type { Locale } from "@/i18n/routing";
 
@@ -33,7 +33,8 @@ export default async function TeamPage({
   const t = await getTranslations();
   // Recherche de l'en-tête : nom ou adresse e-mail.
   const { q = "" } = await searchParams;
-  const members = (await getTeam()).filter((m) => matchesSearch(q, m.full_name, m.email));
+  const [team, activity] = await Promise.all([getTeam(), getTodayActivity()]);
+  const members = team.filter((m) => matchesSearch(q, m.full_name, m.email));
 
   return (
     <div>
@@ -52,7 +53,7 @@ export default async function TeamPage({
         <span className="ornament-diamond" />
       </div>
 
-      <TeamList members={members} currentId={profile.id} />
+      <TeamList members={members} activity={activity} currentId={profile.id} />
     </div>
   );
 }

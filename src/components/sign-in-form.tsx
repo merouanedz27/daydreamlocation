@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { signIn } from "@/lib/actions/auth";
+import { markUse } from "@/lib/use-presence";
 import type { Locale } from "@/i18n/routing";
 
 export function SignInForm() {
@@ -48,6 +49,8 @@ export function SignInForm() {
   function onSubmit(formData: FormData) {
     setError(null);
     setFieldError(null);
+    // Il vient de dire qui il est : pas de « Qui travaille ? » juste après.
+    markUse();
 
     startTransition(async () => {
       const result = await signIn(formData);

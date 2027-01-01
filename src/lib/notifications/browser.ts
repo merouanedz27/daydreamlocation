@@ -1,4 +1,4 @@
-import { removePushSubscription } from "@/lib/actions/notifications";
+import { removePushSubscription, savePushSubscription } from "@/lib/actions/notifications";
 
 /**
  * Web Push côté navigateur — rien ici ne s'exécute sur le serveur.
@@ -48,6 +48,21 @@ export function decodeKey(value: string): ArrayBuffer {
   const padding = "=".repeat((4 - (value.length % 4)) % 4);
   const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
   return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)).buffer as ArrayBuffer;
+}
+
+/**
+ * Changement de compte : les alertes de cet appareil suivent la personne qui
+ * vient d'entrer. Ne lève jamais : le changement est déjà fait.
+ */
+export async function movePush(locale: string): Promise<void> {
+  try {
+    if (!pushSupported()) return;
+    const registration = await navigator.serviceWorker.getRegistration();
+    const subscription = await registration?.pushManager.getSubscription();
+    if (subscription) await savePushSubscription({ locale, ...subscriptionFields(subscription) });
+  } catch (error) {
+    console.error("[push] changement de compte", error);
+  }
 }
 
 /**

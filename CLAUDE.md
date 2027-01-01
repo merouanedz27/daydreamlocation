@@ -194,5 +194,12 @@ supabase/migrations/
   `mark_altered()`, qui ne rendent ni prix ni téléphone.
 
 Pas d'inscription publique : les comptes sont créés par le propriétaire.
+
+**Téléphone partagé** — « Qui travaille ? » (`account-switcher.tsx`) : appui long sur l'avatar, ligne
+« Changer de compte », ou seul après 30 min sans geste (`use-presence.ts`). Les sessions mises de côté
+vivent dans des cookies `httpOnly` `dd-acc-<id>` (`device-accounts.ts`) ; celle d'un `owner` n'est
+JAMAIS gardée, y revenir demande le mot de passe. Une déconnexion ne ferme que l'appareil
+(`scope: "local"`) : ne pas revenir au `signOut()` global, il viderait le téléphone de la boutique.
+`app_activity` = premier / dernier geste du jour, affiché sur Équipe ; sans lien avec le pointage.
 Supprimer un membre = `profiles.removed_at` (jamais un DELETE : la cascade effacerait ses présences et
 ses paies) ; son adresse est libérée dans `auth.users`.

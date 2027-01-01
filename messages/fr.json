@@ -666,7 +666,8 @@
     "orderChangedOffline": "La commande a été modifiée entre-temps par quelqu'un d'autre. Rouvrez-la pour repartir de sa dernière version.",
     "sizeAllReserved": "Toutes les pièces de cette taille sont réservées pour une commande à venir.",
     "purposeLocked": "Ce modèle a déjà servi dans une commande : il ne peut plus passer de la location à la vente (ni l’inverse).",
-    "unitLateNamed": "{ref} n'est pas encore rentrée : cochez « Retour » sur sa commande avant de la relouer."
+    "unitLateNamed": "{ref} n'est pas encore rentrée : cochez « Retour » sur sa commande avant de la relouer.",
+    "accountSessionExpired": "La session de ce compte a expiré. Saisissez son mot de passe."
   },
   "update": {
     "available": "Nouvelle version de l'application disponible",
@@ -738,7 +739,9 @@
     "roleChangedToast": "Rôle de {name} modifié",
     "deactivatedToast": "Accès de {name} désactivé",
     "activatedToast": "Accès de {name} réactivé",
-    "passwordChangedToast": "Mot de passe de {name} changé"
+    "passwordChangedToast": "Mot de passe de {name} changé",
+    "seenOnce": "Aujourd’hui à {time}",
+    "seenBetween": "Aujourd’hui de {first} à {last}"
   },
   "expenses": {
     "short": {
@@ -947,6 +950,23 @@
     "displayNameHint": "Visible dans l'en-tête, la liste de l'équipe et les e-mails envoyés.",
     "saveName": "Enregistrer",
     "nameChanged": "Nom mis à jour."
+  },
+  "accounts": {
+    "title": "Qui travaille ?",
+    "hint": "Choisissez votre nom : les commandes seront enregistrées à votre compte.",
+    "switch": "Changer de compte",
+    "current": "Compte ouvert",
+    "add": "Ajouter un compte",
+    "addHint": "Le mot de passe n’est demandé qu’une fois sur ce téléphone, sauf pour un administrateur.",
+    "passwordHint": "Saisissez le mot de passe de ce compte pour l’ouvrir.",
+    "needsPassword": "Mot de passe demandé",
+    "remove": "Retirer",
+    "removeAsk": "Retirer {name} ?",
+    "removeFor": "Retirer {name} de ce téléphone",
+    "switched": "Compte ouvert : {name}",
+    "offline": "Pas de réseau : impossible de changer de compte pour le moment.",
+    "pendingWork": "Des gestes faits sans réseau ne sont pas encore envoyés. Réessayez dans un instant.",
+    "rejectedWork": "Une commande faite sans réseau a été refusée. Corrigez-la ou abandonnez-la avant de changer de compte."
   },
   "sortie": {
     "days": "Jour des sorties",

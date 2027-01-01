@@ -1,6 +1,7 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { AtelierHeader } from "@/components/atelier-header";
 import { isTailor, requireTailorOrStaff } from "@/lib/auth";
+import { listDeviceAccounts } from "@/lib/device-accounts";
 import type { Locale } from "@/i18n/routing";
 
 /**
@@ -27,9 +28,13 @@ export default async function AtelierLayout({
   ]);
   const role = (["owner", "moderator", "tailleur"] as const).find((r) => r === profile.role) ?? "staff";
 
+  const accounts = await listDeviceAccounts(profile.id);
+
   return (
     <div className="flex min-h-dvh flex-col">
       <AtelierHeader
+        userId={profile.id}
+        accounts={accounts}
         fullName={profile.full_name}
         roleLabel={t(role)}
         homeHref={isTailor(profile) ? "/atelier" : "/retouches"}

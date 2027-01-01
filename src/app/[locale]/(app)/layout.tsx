@@ -8,6 +8,7 @@ import { CustomerMessageProvider } from "@/components/customer-message";
 import { NotificationsBell } from "@/components/notifications-bell";
 import { OfflineSync } from "@/components/offline-sync";
 import { canManageStock, requireProfile, isOwner } from "@/lib/auth";
+import { listDeviceAccounts } from "@/lib/device-accounts";
 import { countPendingAlterations } from "@/lib/queries/alterations";
 import { getSettings } from "@/lib/queries/orders";
 import { getUnreadNotificationCount } from "@/lib/queries/notifications";
@@ -43,12 +44,16 @@ export default async function AppLayout({
     countPendingAlterations(),
   ]);
 
+  const accounts = await listDeviceAccounts(profile.id);
+
   return (
     // `overflow-x-clip` (et non `hidden`) : rien ne peut élargir la page au-delà
     // de l'écran — sinon l'iPhone la fait glisser de côté, barres comprises —
     // sans créer de zone de défilement qui casserait les barres `sticky`.
     <div className="flex min-h-dvh flex-col overflow-x-clip">
       <AppHeader
+        userId={profile.id}
+        accounts={accounts}
         fullName={profile.full_name}
         roleLabel={t(
           profile.role === "owner" || profile.role === "moderator" ? profile.role : "staff",

@@ -41,11 +41,12 @@ import {
   setMemberRole,
 } from "@/lib/actions/team";
 import { setPayType } from "@/lib/actions/pointage";
+import { formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { scrollFocusedIntoView } from "@/lib/scroll-focused";
 import { Highlight } from "@/components/highlight";
 import { MEMBER_ROLES, type MemberRole } from "@/lib/validation/team";
-import type { Member } from "@/lib/queries/profiles";
+import type { DayActivity, Member } from "@/lib/queries/profiles";
 import type { Locale } from "@/i18n/routing";
 
 type Pending =
@@ -69,9 +70,12 @@ type Pending =
  */
 export function TeamList({
   members,
+  activity,
   currentId,
 }: {
   members: Member[];
+  /** Premier et dernier geste du jour, par membre. */
+  activity: Record<string, DayActivity>;
   currentId: string;
 }) {
   const t = useTranslations();
@@ -130,6 +134,9 @@ export function TeamList({
         {members.map((member) => {
           const self = member.id === currentId;
           const admin = member.role === "owner";
+          const seen = activity[member.id];
+          const first = seen && formatTime(seen.first, locale);
+          const last = seen && formatTime(seen.last, locale);
           // Ni l'administrateur ni le tailleur ne pointent : pas de mode de paie.
           const paid = !admin && member.role !== "tailleur";
 
@@ -181,6 +188,14 @@ export function TeamList({
                 <p className="text-muted-foreground truncate text-xs">
                   <bdi>{member.email ? <Highlight text={member.email} /> : "—"}</bdi>
                 </p>
+                {/* Qui s'est servi de l'application aujourd'hui. */}
+                {seen && (
+                  <p className="tabular text-success truncate text-xs">
+                    {first === last
+                      ? t("team.seenOnce", { time: first })
+                      : t("team.seenBetween", { first, last })}
+                  </p>
+                )}
               </div>
 
               {/* La carte rétrécit, pas la cible : le bouton garde ses 44 px. */}

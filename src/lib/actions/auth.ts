@@ -87,7 +87,10 @@ export async function signOut(formData: FormData): Promise<void> {
   const locale = resolveLocale(formData.get("locale"));
 
   const supabase = await createClient();
-  await supabase.auth.signOut();
+  // `local` : CET appareil seulement. Par défaut Supabase ferme toutes les
+  // sessions de la personne — se déconnecter de son propre téléphone la
+  // retirerait aussi de celui de la boutique.
+  await supabase.auth.signOut({ scope: "local" });
 
   redirectTo("/login", locale);
 }

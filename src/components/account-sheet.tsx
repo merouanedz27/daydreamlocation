@@ -16,8 +16,8 @@ import {
   Receipt,
   Settings,
   TrendingUp,
-  User,
   Users,
+  ArrowLeftRight,
   X,
   Scissors,
 } from "lucide-react";
@@ -32,6 +32,8 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { ThemeChoice } from "@/components/theme-choice";
+import { UserAvatar } from "@/components/user-avatar";
+import { useLongPress } from "@/lib/use-long-press";
 import { cn } from "@/lib/utils";
 
 /**
@@ -54,20 +56,25 @@ import { cn } from "@/lib/utils";
  * En arabe, il glisserait depuis le mauvais bord.
  */
 export function AccountSheet({
+  userId,
   fullName,
   roleLabel,
   showAdmin,
   pendingAlterations,
   onSignOut,
+  onSwitch,
   onInstall,
   triggerClassName,
 }: {
+  userId: string;
   fullName: string;
   roleLabel: string;
   showAdmin: boolean;
   /** Pièces encore chez le tailleur : le compteur du lien « Retouches ». */
   pendingAlterations?: number;
   onSignOut: () => void;
+  /** « Qui travaille ? » : par l'appui long, ou la ligne du tiroir. */
+  onSwitch: () => void;
   /** Absent quand l'application est déjà installée ou ne peut pas l'être. */
   onInstall?: () => void;
   triggerClassName?: string;
@@ -79,6 +86,7 @@ export function AccountSheet({
   // focus à l'icône — et l'arracherait à la confirmation qui s'ouvre. Ref et
   // non état : `onCloseAutoFocus` est lu avant le rendu suivant.
   const openingSignOut = useRef(false);
+  const longPress = useLongPress(onSwitch);
 
   // Ce qui n'a pas trouvé place dans les cinq onglets de la barre basse (ceux
   // de son AppSheet) : le stock pour tous, et pour le propriétaire le bilan
@@ -119,9 +127,12 @@ export function AccountSheet({
           variant="ghost"
           size="icon"
           aria-label={`${t("nav.account")} — ${fullName}`}
-          className={cn("size-11", triggerClassName)}
+          // `callout` et `select-none` : sur iPhone, l'appui long
+          // sélectionnerait les initiales.
+          className={cn("size-11 select-none [-webkit-touch-callout:none]", triggerClassName)}
+          {...longPress}
         >
-          <User className="size-5" aria-hidden />
+          <UserAvatar id={userId} name={fullName} className="size-8 text-xs" />
         </Button>
       </SheetTrigger>
 
@@ -137,12 +148,7 @@ export function AccountSheet({
       >
         {/* --- Qui est connecté ------------------------------------------- */}
         <div className="border-border flex items-center gap-3 border-b py-4 ps-4 pe-2">
-          <span
-            className="bg-gold-soft text-foreground flex size-11 shrink-0 items-center justify-center rounded-full text-sm font-medium"
-            aria-hidden
-          >
-            {initials(fullName)}
-          </span>
+          <UserAvatar id={userId} name={fullName} />
           <div className="min-w-0 flex-1">
             {/* Le nom est une donnée saisie : jamais traduit. */}
             <SheetTitle className="truncate">{fullName}</SheetTitle>
@@ -154,6 +160,22 @@ export function AccountSheet({
               <span className="sr-only">{t("common.close")}</span>
             </Button>
           </SheetClose>
+        </div>
+
+        {/* L'appui long sur l'avatar ne se devine pas : la même chose, écrite. */}
+        <div className="px-2 pt-2">
+          <button
+            type="button"
+            onClick={() => {
+              openingSignOut.current = true;
+              setOpen(false);
+              onSwitch();
+            }}
+            className="text-foreground hover:bg-muted flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-start text-sm font-medium transition-colors"
+          >
+            <ArrowLeftRight className="text-gold-strong size-5 shrink-0" aria-hidden />
+            <span className="min-w-0 flex-1 truncate">{t("accounts.switch")}</span>
+          </button>
         </div>
 
         {/* --- Pages hors barre basse ----------------------------------------- */}
@@ -284,19 +306,4 @@ export function AccountSheet({
       </SheetContent>
     </Sheet>
   );
-}
-
-/**
- * « Abdelatif Reziga » → « AR ». `Array.from` et non `[0]` : un caractère
- * hors plan de base (certains signes arabes composés, émojis) tient sur deux
- * unités UTF-16, et `[0]` n'en rendrait que la moitié.
- */
-function initials(name: string) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => Array.from(word)[0] ?? "")
-    .join("")
-    .toUpperCase();
 }

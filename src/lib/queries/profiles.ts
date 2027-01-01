@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import type { Role } from "@/lib/auth";
+import { todayIso } from "@/lib/rental-range";
 import { asPayType, type PayType } from "@/lib/pointage";
 
 export type Member = {
@@ -35,6 +36,24 @@ export async function getTeam(): Promise<Member[]> {
   if (error) throw error;
 
   return (data ?? []).map((row) => ({ ...row, role: row.role as Role, pay_type: asPayType(row.pay_type) }));
+}
+
+export type DayActivity = { first: string; last: string };
+
+/**
+ * Premier et dernier geste de chacun AUJOURD'HUI (heure d'Alger), par membre.
+ * Un simple confort : une erreur ne doit pas faire tomber l'écran Équipe.
+ */
+export async function getTodayActivity(): Promise<Record<string, DayActivity>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("app_activity")
+    .select("user_id, first_seen, last_seen")
+    .eq("day", todayIso());
+  if (error) console.error("[equipe] activité du jour", error);
+  return Object.fromEntries(
+    (data ?? []).map((row) => [row.user_id, { first: row.first_seen, last: row.last_seen }]),
+  );
 }
 
 export type NotificationMember = {
