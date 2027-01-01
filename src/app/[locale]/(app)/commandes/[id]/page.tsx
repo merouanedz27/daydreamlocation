@@ -30,6 +30,7 @@ import { WhatsappIcon } from "@/components/ticket-icons";
 import { OrderDeleteZone } from "@/components/order-delete";
 import { OrderActionsMenu } from "@/components/order-actions-menu";
 import { CautionToggle, OrderPaymentDrawer } from "@/components/order-payment";
+import { paymentSplit } from "@/lib/orders-query";
 import { isOwner, requireProfile } from "@/lib/auth";
 import { countOrderExpenses, getOrder, type OrderDetailLine } from "@/lib/queries/orders";
 import { daysBetween, todayIso } from "@/lib/rental-range";
@@ -153,6 +154,8 @@ export default async function OrderPage({
   const daysLate = late ? -daysBetween(today, order.return_due_date) : 0;
 
   const balance = order.balance ?? 0;
+  // Location ET vente : chacune son prix, son versement, son reste.
+  const split = paymentSplit(order);
 
   /**
    * Pièces du STOCK que l'annulation libérerait.
@@ -453,6 +456,47 @@ export default async function OrderPage({
               </CardTitle>
             </CardHeader>
             <CardContent>
+              {split && (
+                <table className="mb-4 w-full text-sm">
+                  <thead>
+                    <tr className="text-muted-foreground border-border border-b">
+                      <td />
+                      <th scope="col" className="py-2 text-end font-normal">
+                        {t("orders.short.total")}
+                      </th>
+                      <th scope="col" className="py-2 text-end font-normal">
+                        {t("orders.short.paid")}
+                      </th>
+                      <th scope="col" className="py-2 text-end font-normal">
+                        {t("orders.short.balance")}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(["rental", "sale"] as const).map((part) => (
+                      <tr key={part} className="border-border border-b">
+                        <th scope="row" className="py-2 text-start font-normal">
+                          {t(`orders.parts.${part}.title`)}
+                        </th>
+                        <td className="tabular py-2 text-end">
+                          {formatNumber(split[part].price, l)}
+                        </td>
+                        <td className="tabular py-2 text-end">
+                          {formatNumber(split[part].paid, l)}
+                        </td>
+                        <td
+                          className={cn(
+                            "tabular py-2 text-end",
+                            split[part].due > 0 && "text-warning-foreground font-medium",
+                          )}
+                        >
+                          {formatNumber(split[part].due, l)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
               <dl className="space-y-2">
                 {/* Sous-total et remise ne s'affichent QUE s'il y a eu une
                     remise : sinon ils répètent le total et noient la seule
@@ -478,7 +522,9 @@ export default async function OrderPage({
 
                 <Separator className="my-3" />
 
-                <Amount label={t("orders.paid")} value={formatMoney(order.amount_paid, l)} />
+                <Amount
+                  label={t(split ? "orders.totalPaid" : "orders.paid")}
+                  value={formatMoney(order.amount_paid, l)} />
 
                 {/* Un reste NÉGATIF n'est pas une dette : le client a versé plus
                     que le prix final (acompte encaissé avant une remise). C'est
@@ -503,6 +549,7 @@ export default async function OrderPage({
                   name={order.customer_name}
                   balance={balance}
                   amountPaid={order.amount_paid}
+                  split={split}
                 />
               )}
 

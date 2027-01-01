@@ -167,6 +167,8 @@ function parseOrderForm(
     discount: formData.get("discount") || 0,
     // Vide = 0 : voir `optionalMoney`.
     amount_paid: formData.get("amount_paid"),
+    // Absent = `null` : commande mise en file par une ancienne version.
+    sale_amount_paid: formData.get("sale_amount_paid"),
     caution_amount: formData.get("caution_amount"),
     notes: formData.get("notes"),
     lines,
@@ -268,6 +270,11 @@ function describeError(error: {
   return `${error.code ?? "?"} — ${error.message}${extra ? ` (${extra})` : ""}`;
 }
 
+/** La part de la vente, si la saisie l'a donnée — sinon la base décide. */
+function salePaidArg(value: number | null | undefined) {
+  return value == null ? {} : { p_sale_amount_paid: value };
+}
+
 /**
  * Crée une commande et toutes ses lignes.
  *
@@ -307,6 +314,7 @@ export async function createOrder(formData: FormData): Promise<ActionResult> {
     p_return_due_date: input.return_due_date,
     p_discount: input.discount,
     p_amount_paid: input.amount_paid,
+    ...salePaidArg(input.sale_amount_paid),
     p_caution_amount: input.caution_amount,
     p_notes: input.notes ?? "",
     p_lines: toRpcLines(input.lines),
@@ -441,6 +449,7 @@ export async function updateOrder(formData: FormData): Promise<ActionResult> {
     p_pickup_date: input.pickup_date,
     p_return_due_date: input.return_due_date,
     p_amount_paid: input.amount_paid,
+    ...salePaidArg(input.sale_amount_paid),
     p_caution_amount: input.caution_amount,
     p_notes: input.notes ?? "",
     p_picked_up: formData.get("picked_up") === "1",
@@ -560,6 +569,7 @@ export async function addOrderPayment(formData: FormData): Promise<ActionResult>
 
   const parsed = paymentSchema.safeParse({
     amount: formData.get("amount"),
+    sale_amount: formData.get("sale_amount"),
     direction: formData.get("direction"),
   });
   if (!parsed.success) {
@@ -573,7 +583,9 @@ export async function addOrderPayment(formData: FormData): Promise<ActionResult>
   // Le signe est porté par un choix explicite de l'écran, jamais par un « - »
   // tapé dans le champ : un signe moins invisible sur un montant serait la
   // pire des ambiguïtés.
-  const delta = parsed.data.direction === "refund" ? -parsed.data.amount : parsed.data.amount;
+  const sign = parsed.data.direction === "refund" ? -1 : 1;
+  const delta = sign * parsed.data.amount;
+  const saleAmount = parsed.data.sale_amount;
 
   // Geste venu de la file hors ligne : son identifiant le rend rejouable sans
   // risque — la base ne l'applique qu'une fois.
@@ -583,6 +595,7 @@ export async function addOrderPayment(formData: FormData): Promise<ActionResult>
   const { error } = await supabase.rpc("add_order_payment", {
     p_order_id: orderId,
     p_amount: delta,
+    ...(saleAmount === null ? {} : { p_sale_amount: sign * saleAmount }),
     ...(opId ? { p_client_op_id: opId } : {}),
   });
 
@@ -598,6 +611,9 @@ export async function addOrderPayment(formData: FormData): Promise<ActionResult>
     }
     if (error.message.includes("payment_too_large")) {
       return { ok: false, error: "errors.paymentTooLarge", field: "amount" };
+    }
+    if (error.message.includes("payment_split_invalid")) {
+      return { ok: false, error: "errors.numberInvalid", field: "amount" };
     }
     if (error.message.includes("payment_order_not_found")) {
       return { ok: false, error: "errors.notFound" };

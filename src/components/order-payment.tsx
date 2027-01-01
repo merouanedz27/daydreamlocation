@@ -23,6 +23,7 @@ import { setCautionReturned } from "@/lib/actions/orders";
 import { sendOrQueue } from "@/lib/offline/outbox";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import type { PaymentSplit } from "@/lib/orders-query";
 import type { Locale } from "@/i18n/routing";
 
 /**
@@ -48,6 +49,7 @@ export function OrderPaymentDrawer({
   name,
   balance,
   amountPaid,
+  split = null,
 }: {
   orderId: number;
   /** Le client : nomme le geste s'il attend dans la file hors ligne. */
@@ -55,6 +57,8 @@ export function OrderPaymentDrawer({
   /** Reste dû. Négatif = trop-perçu, à rendre au client. */
   balance: number;
   amountPaid: number;
+  /** Location ET vente : deux montants dans le tiroir. */
+  split?: PaymentSplit | null;
 }) {
   const t = useTranslations();
   const [open, setOpen] = useState(false);
@@ -103,6 +107,7 @@ export function OrderPaymentDrawer({
         name={name}
         balance={balance}
         amountPaid={amountPaid}
+        split={split}
       />
     </>
   );
@@ -120,6 +125,7 @@ export function PaymentDrawer({
   name,
   balance,
   amountPaid,
+  split = null,
   onSuccess,
 }: {
   open: boolean;
@@ -129,6 +135,8 @@ export function PaymentDrawer({
   name: string;
   balance: number;
   amountPaid: number;
+  /** Location ET vente : un montant pour chacune. `null` : un seul montant. */
+  split?: PaymentSplit | null;
   /** Après un encaissement réussi — envoyé ou mis en file hors ligne. */
   onSuccess?: (queued: boolean) => void;
 }) {
@@ -137,7 +145,10 @@ export function PaymentDrawer({
   const inputId = useId();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const refund = direction === "refund";
+  /** Le montant — ou, commande mixte, celui de la location. */
   const [amount, setAmount] = useState("");
+  const [saleAmount, setSaleAmount] = useState("");
 
   // À chaque ouverture, on repart d'un champ propre. Pré-remplissage du seul
   // cas évident : il solde. Une correction, elle, ne se devine pas — le champ
@@ -148,7 +159,14 @@ export function PaymentDrawer({
     if (open) {
       const due = Math.max(balance, 0);
       setError(null);
-      setAmount(direction === "payment" && due > 0 ? String(due) : "");
+      // Jamais plus que le reste TOTAL : si une partie a un trop-perçu, il
+      // couvre déjà une part de l'autre.
+      const fill = (partDue: number) => {
+        const value = Math.min(partDue, due);
+        return direction === "payment" && value > 0 ? String(value) : "";
+      };
+      setAmount(fill(split ? split.rental.due : due));
+      setSaleAmount(split ? fill(split.sale.due) : "");
     }
   }
 
@@ -159,16 +177,24 @@ export function PaymentDrawer({
    */
   function onSubmit() {
     setError(null);
-    const value = Number(amount);
+    const value = typed;
     const title = `${direction === "refund" ? t("orders.correctPayment") : t("orders.collect")} ${formatMoney(value, locale)} — ${name}`;
     startTransition(async () => {
       const result = await sendOrQueue(
-        { kind: "payment", orderId, amount: value, direction, opId: crypto.randomUUID() },
+        {
+          kind: "payment",
+          orderId,
+          amount: value,
+          ...(split ? { saleAmount: typedSale } : {}),
+          direction,
+          opId: crypto.randomUUID(),
+        },
         title,
       );
       if (result.ok) {
         onOpenChange(false);
         setAmount("");
+        setSaleAmount("");
         if (result.queued) toast(t("offline.queuedToast"));
         onSuccess?.(Boolean(result.queued));
         return;
@@ -179,11 +205,18 @@ export function PaymentDrawer({
 
   // Aperçu du résultat AVANT d'appuyer. C'est la seule protection contre le
   // zéro de trop sur un champ d'argent : le nouveau reste dû saute aux yeux.
-  const typed = Number(amount);
-  const valid = Number.isFinite(typed) && typed > 0;
+  const typedFirst = Number(amount);
+  const typedSale = split ? Number(saleAmount) : 0;
+  const typed = typedFirst + typedSale;
+  const valid = Number.isFinite(typed) && typedFirst >= 0 && typedSale >= 0 && typed > 0;
   const delta = valid ? (direction === "refund" ? -typed : typed) : 0;
   const nextBalance = balance - delta;
   const nextPaid = amountPaid + delta;
+  const sign = refund ? -1 : 1;
+  const nextParts = split && [
+    { key: "rental" as const, due: split.rental.due - (valid ? sign * typedFirst : 0) },
+    { key: "sale" as const, due: split.sale.due - (valid ? sign * typedSale : 0) },
+  ];
 
   return (
       <Drawer open={open} onOpenChange={onOpenChange}>
@@ -207,39 +240,54 @@ export function PaymentDrawer({
             <input type="hidden" name="direction" value={direction} />
 
             <div className="flex-1 overflow-y-auto px-4">
-              <Field>
-                <FieldLabel htmlFor={inputId}>
-                  {direction === "refund"
-                    ? t("orders.amountToRemove")
-                    : t("orders.amountReceived")}
-                </FieldLabel>
-                <Input
+              {/* Commande mixte : ce qui va à la location, ce qui va à la vente. */}
+              <div className="space-y-4">
+                <AmountField
                   id={inputId}
-                  name="amount"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  step={100}
-                  required
-                  autoFocus
+                  label={
+                    split
+                      ? t(`orders.parts.rental.${refund ? "remove" : "receive"}`)
+                      : t(refund ? "orders.amountToRemove" : "orders.amountReceived")
+                  }
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
+                  onChange={setAmount}
                   disabled={isPending}
-                  className="tabular h-14 text-lg"
+                  autoFocus
                 />
-              </Field>
+                {split && (
+                  <AmountField
+                    id={`${inputId}-sale`}
+                    label={t(`orders.parts.sale.${refund ? "remove" : "receive"}`)}
+                    value={saleAmount}
+                    onChange={setSaleAmount}
+                    disabled={isPending}
+                  />
+                )}
+              </div>
 
               {/* Ce que la commande vaudra APRÈS. Deux lignes, pas un tableau :
                   le versement cumulé et le reste sont exactement les deux
                   chiffres que l'employé va relire au client. */}
               <dl className="border-border bg-muted/40 mt-4 space-y-2 rounded-lg border p-3 text-sm">
+                {nextParts?.map((part) => (
+                  <div key={part.key} className="flex items-baseline justify-between gap-4">
+                    <dt className="text-muted-foreground">
+                      {t(`orders.parts.${part.key}.balance`)}
+                    </dt>
+                    <dd className="tabular">{formatMoney(part.due, locale)}</dd>
+                  </div>
+                ))}
                 <div className="flex items-baseline justify-between gap-4">
-                  <dt className="text-muted-foreground">{t("orders.paid")}</dt>
+                  <dt className="text-muted-foreground">
+                    {t(split ? "orders.totalPaid" : "orders.paid")}
+                  </dt>
                   <dd className="tabular">{formatMoney(nextPaid, locale)}</dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-4">
                   <dt className="text-muted-foreground">
-                    {nextBalance < 0 ? t("orders.toRefund") : t("orders.balance")}
+                    {nextBalance < 0
+                      ? t("orders.toRefund")
+                      : t(split ? "orders.totalBalance" : "orders.balance")}
                   </dt>
                   <dd
                     className={cn(
@@ -282,6 +330,40 @@ export function PaymentDrawer({
           </form>
         </DrawerContent>
       </Drawer>
+  );
+}
+
+function AmountField({
+  id,
+  label,
+  value,
+  onChange,
+  disabled,
+  autoFocus,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled: boolean;
+  autoFocus?: boolean;
+}) {
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Input
+        id={id}
+        type="number"
+        inputMode="numeric"
+        min={0}
+        step={100}
+        autoFocus={autoFocus}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        disabled={disabled}
+        className="tabular h-14 text-lg"
+      />
+    </Field>
   );
 }
 

@@ -70,6 +70,25 @@
     "total": "Prix total",
     "paid": "Versement",
     "balance": "Reste",
+    "totalPaid": "Total versé",
+    "totalBalance": "Reste total",
+    "parts": {
+      "rental": {
+        "title": "Location",
+        "price": "Prix de la location",
+        "paid": "Versement location",
+        "balance": "Reste location",
+        "receive": "Montant reçu — location",
+        "remove": "Montant à retirer — location"
+      },
+      "sale": {
+        "title": "Vente",
+        "paid": "Versement vente",
+        "balance": "Reste vente",
+        "receive": "Montant reçu — vente",
+        "remove": "Montant à retirer — vente"
+      }
+    },
     "caution": "Caution",
     "cautionReturned": "Caution rendue",
     "fees": "Frais",

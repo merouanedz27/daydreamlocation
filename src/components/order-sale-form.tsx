@@ -298,7 +298,7 @@ export function OrderSaleForm({
         salePrice: price,
         salePriceTouched: draft.priceTouched,
         pickedUp: draft.handedOver,
-        paid,
+        salePaid: paid,
         notes: draft.notes,
       };
       await queueOp(
@@ -377,7 +377,7 @@ export function OrderSaleForm({
       <Section id="s-payment" title={t("orders.quick.payment")}>
         <FieldGroup>
           <Field data-invalid={!!issues.price || undefined}>
-            <FieldLabel htmlFor="s-price">{t("orders.quick.price")}</FieldLabel>
+            <FieldLabel htmlFor="s-price">{t("orders.quick.salePrice")}</FieldLabel>
             <MoneyStepper
               id="s-price"
               value={price}

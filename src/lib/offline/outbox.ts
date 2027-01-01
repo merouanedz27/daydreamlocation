@@ -176,6 +176,7 @@ async function send(op: OutboxOp, locale: string): Promise<ActionOutcome> {
       data.set("locale", locale);
       data.set("id", String(op.orderId));
       data.set("amount", String(op.amount));
+      if (op.saleAmount !== undefined) data.set("sale_amount", String(op.saleAmount));
       data.set("direction", op.direction);
       data.set("client_op_id", op.opId);
       return addOrderPayment(data);

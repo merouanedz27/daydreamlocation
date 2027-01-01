@@ -44,6 +44,7 @@ import {
   RequiredMark,
   Section,
 } from "@/components/order-form-parts";
+import { BalanceBox, PaymentPart } from "@/components/order-payment-parts";
 import {
   SuggestInput,
   focusNextField,
@@ -223,7 +224,7 @@ function isDirty(d: QuickDraft): boolean {
     Boolean(
       d.customerName || d.customerPhone || d.eventDate || d.price,
     ) ||
-    Boolean(d.paid || d.caution || d.notes) ||
+    Boolean(d.paid || d.salePaid || d.caution || d.notes) ||
     d.pickedUp ||
     d.returned ||
     d.slots.some((s) => s.name || s.size || s.alteration?.note) ||
@@ -260,9 +261,10 @@ const FIELD_TARGETS = [
   ["part_4", "q-slot-4"],
   ["lines", "q-slot-0"],
   ["sales", "q-sale-scan"],
-  ["sale_price", "q-sale-price"],
-  ["price", "q-price"],
   ["amount_paid", "q-paid"],
+  ["price", "q-price"],
+  ["sale_amount_paid", "q-sale-paid"],
+  ["sale_price", "q-sale-price"],
   ["caution_amount", "q-caution"],
   ["notes", "q-notes"],
 ] as const;
@@ -389,6 +391,7 @@ export function OrderQuickForm({
     store.set({
       ...saved,
       paid: edit.initial.paid,
+      salePaid: edit.initial.salePaid,
       pickedUp: edit.initial.pickedUp,
       returned: edit.initial.returned,
     });
@@ -580,7 +583,13 @@ export function OrderQuickForm({
 
   // Le prix FINAL : la location plus la vente.
   const total = (Number(draft.price) || 0) + (Number(draft.salePrice) || 0);
-  const balance = total - (Number(draft.paid) || 0);
+  // `amount_paid` en base : le versement TOTAL, location et vente ensemble.
+  const totalPaid = (Number(draft.paid) || 0) + (Number(draft.salePaid) || 0);
+  const balance = total - totalPaid;
+  const showRental = !saleOnly || Boolean(draft.price || draft.paid);
+  const showSale =
+    draft.sales.length > 0 || Boolean(draft.salePrice || draft.salePaid);
+  const splitPayment = showRental && showSale;
 
   const takenSlots = draft.slots.filter(
     (s) => s.unitId && (busy.has(s.unitId) || holds.has(s.unitId)),
@@ -648,6 +657,9 @@ export function OrderQuickForm({
     }
     if (draft.salePrice.trim() && !(Number(draft.salePrice) >= 0)) {
       issues.sale_price = { key: "errors.numberInvalid" };
+    }
+    if (draft.salePaid.trim() && !(Number(draft.salePaid) >= 0)) {
+      issues.sale_amount_paid = { key: "errors.numberInvalid" };
     }
     // Un article vendu entre-temps (ou plus en état) : à retirer.
     if (draft.sales.some((item) => saleBlockReason(item.unitId))) {
@@ -1384,7 +1396,8 @@ export function OrderQuickForm({
     formData.set("pickup_date", sendPickup);
     formData.set("return_due_date", sendReturn);
     formData.set("discount", "0");
-    formData.set("amount_paid", draft.paid);
+    formData.set("amount_paid", String(totalPaid));
+    formData.set("sale_amount_paid", draft.salePaid);
     formData.set("caution_amount", draft.caution);
     formData.set("notes", draft.notes);
     formData.set("picked_up", draft.pickedUp ? "1" : "0");
@@ -2178,57 +2191,50 @@ export function OrderQuickForm({
           error={issueText("sales")}
           scanId="q-sale-scan"
         />
-        {(draft.sales.length > 0 || draft.salePrice) && (
-          <Field data-invalid={!!issues.sale_price || undefined} className="mt-4">
-            <FieldLabel htmlFor="q-sale-price">{t("orders.quick.salePrice")}</FieldLabel>
-            <MoneyStepper
-              id="q-sale-price"
-              value={draft.salePrice}
-              onChange={(v) => updateDraft({ salePrice: v, salePriceTouched: true })}
-              invalid={!!issues.sale_price}
-            />
-            {issues.sale_price && <FieldError>{issueText("sale_price")}</FieldError>}
-          </Field>
-        )}
       </Section>
 
       {/* --- Paiement --------------------------------------------------------
-          L'ordre de son AppSheet : VERS, PRIX, puis REST calculé. */}
+          L'ordre de son AppSheet : VERS, PRIX, puis REST calculé. Tout
+          l'argent est ici, celui de la vente aussi. */}
       <Section id="q-payment" tone="payment" title={t("orders.quick.payment")}>
         <FieldGroup>
-          <Field data-invalid={!!issues.amount_paid || undefined}>
-            <FieldLabel htmlFor="q-paid">{t("orders.paid")}</FieldLabel>
-            <MoneyStepper
-              id="q-paid"
-              value={draft.paid}
-              onChange={(v) => updateDraft({ paid: v })}
-              invalid={!!issues.amount_paid}
+          {/* Location et vente dans la même commande : chacune son versement,
+              son prix, son reste. Une partie retirée mais encore chiffrée reste
+              visible, pour pouvoir l'effacer. */}
+          {showRental && (
+            <PaymentPart
+              part="rental"
+              split={splitPayment}
+              paid={draft.paid}
+              price={draft.price}
+              onPaid={(v) => updateDraft({ paid: v })}
+              onPrice={(v) => updateDraft({ price: v, priceTouched: true })}
+              paidError={issueText("amount_paid") ?? null}
+              priceError={issueText("price") ?? null}
+              locale={locale}
             />
-            {issues.amount_paid && (
-              <FieldError>{issueText("amount_paid")}</FieldError>
-            )}
-          </Field>
-
-          {/* Vente seule : le prix est celui du bloc Vente. Un prix de tenue
-              déjà saisi reste visible, pour pouvoir l'effacer. */}
-          {(!saleOnly || draft.price) && (
-          <Field data-invalid={!!issues.price || undefined}>
-            <FieldLabel htmlFor="q-price">{t("orders.quick.price")}</FieldLabel>
-            <MoneyStepper
-              id="q-price"
-              value={draft.price}
-              onChange={(v) => updateDraft({ price: v, priceTouched: true })}
-              invalid={!!issues.price}
+          )}
+          {showSale && (
+            <PaymentPart
+              part="sale"
+              split={splitPayment}
+              paid={draft.salePaid}
+              price={draft.salePrice}
+              onPaid={(v) => updateDraft({ salePaid: v })}
+              onPrice={(v) => updateDraft({ salePrice: v, salePriceTouched: true })}
+              paidError={issueText("sale_amount_paid") ?? null}
+              priceError={issueText("sale_price") ?? null}
+              locale={locale}
             />
-            {issues.price && <FieldError>{issueText("price")}</FieldError>}
-          </Field>
           )}
 
-          {total > 0 && draft.paid !== String(total) && (
+          {total > 0 &&
+            ((Number(draft.paid) || 0) !== (Number(draft.price) || 0) ||
+              (Number(draft.salePaid) || 0) !== (Number(draft.salePrice) || 0)) && (
             <Button
               type="button"
               variant="outline"
-              onClick={() => updateDraft({ paid: String(total) })}
+              onClick={() => updateDraft({ paid: draft.price, salePaid: draft.salePrice })}
               className="h-11 w-full text-base"
             >
               {t("orders.quick.paidAll", {
@@ -2237,21 +2243,23 @@ export function OrderQuickForm({
             </Button>
           )}
 
-          {/* REST : calculé, jamais saisi — comme la colonne générée en base. */}
-          <div>
-            <p className="mb-1.5 text-sm font-medium">{t("orders.balance")}</p>
-            <p
-              className={cn(
-                "bg-background tabular flex h-12 items-center rounded-md px-3 text-base",
-                balance > 0
-                  ? "text-warning-foreground font-medium"
-                  : "text-muted-foreground",
-              )}
-              aria-live="polite"
-            >
-              {formatMoney(balance, locale)}
-            </p>
-          </div>
+          {splitPayment && (
+            <dl className="space-y-2 text-sm">
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-muted-foreground">{t("orders.total")}</dt>
+                <dd className="tabular">{formatMoney(total, locale)}</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-muted-foreground">{t("orders.totalPaid")}</dt>
+                <dd className="tabular">{formatMoney(totalPaid, locale)}</dd>
+              </div>
+            </dl>
+          )}
+          <BalanceBox
+            label={t(splitPayment ? "orders.totalBalance" : "orders.balance")}
+            value={balance}
+            locale={locale}
+          />
 
           {/* Pas de caution sur une vente seule : rien ne revient. Une caution
               déjà saisie reste visible, pour pouvoir l'effacer. */}

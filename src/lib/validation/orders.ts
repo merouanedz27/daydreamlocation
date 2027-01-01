@@ -138,7 +138,10 @@ export const orderSchema = z
     pickup_date: isoDate,
     return_due_date: isoDate,
     discount: money,
+    /** Le versement TOTAL, location et vente ensemble. */
     amount_paid: optionalMoney,
+    /** La part de la vente. Absente (ancienne saisie en file) : la base décide. */
+    sale_amount_paid: optionalMoney.nullish(),
     caution_amount: optionalMoney,
     notes: z.string().trim().max(1000).optional().transform((v) => (v ? v : null)),
     lines: z
@@ -151,6 +154,10 @@ export const orderSchema = z
   .refine((o) => o.return_due_date >= o.pickup_date, {
     message: "errors.datesIncoherent",
     path: ["return_due_date"],
+  })
+  .refine((o) => (o.sale_amount_paid ?? 0) <= o.amount_paid, {
+    message: "errors.numberInvalid",
+    path: ["sale_amount_paid"],
   })
   // Deux fois la même pièce dans une commande : la contrainte d'exclusion la
   // refuserait (elle se chevauche elle-même), mais autant le dire clairement.
@@ -203,6 +210,16 @@ export const paymentSchema = z.object({
     .number({ message: "errors.numberInvalid" })
     .gt(0, { message: "errors.paymentZero" })
     .max(99_999_999, { message: "errors.numberInvalid" }),
+  /** La part de la vente, commande mixte seulement. Absente : la base décide. */
+  sale_amount: z
+    .unknown()
+    .transform((v) => (v == null || v === "" ? null : Number(v)))
+    .pipe(
+      z
+        .number({ message: "errors.numberInvalid" })
+        .min(0, { message: "errors.numberNegative" })
+        .nullable(),
+    ),
   // `formData.get` rend `null` quand le champ est absent : on ne peut pas se
   // reposer sur un `.default()`, qui ne s'applique qu'à `undefined`.
   direction: z

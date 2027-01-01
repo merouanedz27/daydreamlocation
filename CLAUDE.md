@@ -147,6 +147,9 @@ supabase/migrations/
   **Un ensemble ne se réserve jamais.**
 - **versement** (`amount_paid`) — acompte déjà payé. Le **reste** (`balance`) est une colonne
   **générée**, jamais saisie.
+  Une commande qui loue ET vend a deux versements : `amount_paid` est le TOTAL, `sale_amount_paid`
+  la part de la vente (location = la différence), `sale_total` le prix de la vente. Part non
+  indiquée = la vente d'abord.
 - **caution** — garantie laissée par le client, rendue au retour.
 - **frais** — retouche, pressing. Une `expenses` avec un `order_id` renseigné.
 - **pièce externe** — sous-louée chez un confrère : une ligne de commande **sans** `unit_id`.

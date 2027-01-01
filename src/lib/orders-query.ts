@@ -72,6 +72,9 @@ export type OrderRow = {
   amount_paid: number;
   balance: number | null;
   caution_amount: number;
+  /** Prix et versement de la VENTE, compris dans les totaux. Absents d'un ancien cliché hors ligne. */
+  sale_total?: number;
+  sale_amount_paid?: number;
   /**
    * Les photos (`photo_path`) des modèles de la commande, dans l'ordre des
    * lignes, sans doublon — les vignettes de « Demain » et « Pas rentrés ».
@@ -104,6 +107,30 @@ export type OrderTableRow = OrderRow & {
   /** Qui a coché « Retour validé » (`returned_by`) — au propriétaire SEUL. */
   returned_by_name: string | null;
 };
+
+/** Les deux parties d'une commande qui loue ET vend. */
+export type PaymentSplit = {
+  rental: { price: number; paid: number; due: number };
+  sale: { price: number; paid: number; due: number };
+};
+
+/** `null` quand il n'y a qu'une partie : un seul versement, un seul reste. */
+export function paymentSplit(
+  order: Pick<
+    OrderRow,
+    "has_rental" | "total_price" | "amount_paid" | "sale_total" | "sale_amount_paid"
+  >,
+): PaymentSplit | null {
+  const salePrice = Number(order.sale_total ?? 0);
+  if (order.has_rental === false || salePrice <= 0) return null;
+  const salePaid = Number(order.sale_amount_paid ?? 0);
+  const price = Number(order.total_price) - salePrice;
+  const paid = Number(order.amount_paid) - salePaid;
+  return {
+    rental: { price, paid, due: price - paid },
+    sale: { price: salePrice, paid: salePaid, due: salePrice - salePaid },
+  };
+}
 
 export type OrdersQuery = {
   q: string;

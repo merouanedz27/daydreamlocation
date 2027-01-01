@@ -77,7 +77,10 @@ export type QuickDraft = {
   /** Prix des articles vendus, à part du prix de la location. Total = les deux. */
   salePrice: string;
   salePriceTouched: boolean;
+  /** Versement de la LOCATION. */
   paid: string;
+  /** Versement de la VENTE. Le versement de la commande est la somme des deux. */
+  salePaid: string;
   caution: string;
   notes: string;
   /**
@@ -147,6 +150,7 @@ export const EMPTY_DRAFT: QuickDraft = {
   salePrice: "",
   salePriceTouched: false,
   paid: "",
+  salePaid: "",
   caution: "",
   notes: "",
   parkedId: null,
@@ -232,10 +236,24 @@ export function sanitizeQuickDraft(value: unknown): QuickDraft | null {
     sales,
     salePrice: typeof d.salePrice === "string" ? d.salePrice : "",
     salePriceTouched: d.salePriceTouched === true,
+    ...draftPayments(d, sales.length > 0 && slots.every((s) => !s.name.trim())),
     parkedId: typeof d.parkedId === "string" ? d.parkedId : null,
     parkedRev: typeof d.parkedRev === "string" ? d.parkedRev : null,
     parkedEdited: d.parkedEdited === true,
   };
+}
+
+/**
+ * Les deux versements d'un brouillon. Celui d'avant leur séparation n'en a
+ * qu'un : il va à la vente si le client n'a rien loué, sinon à la location.
+ */
+function draftPayments(
+  d: { paid?: unknown; salePaid?: unknown },
+  saleOnly: boolean,
+): { paid: string; salePaid: string } {
+  const paid = typeof d.paid === "string" ? d.paid : "";
+  if (typeof d.salePaid === "string") return { paid, salePaid: d.salePaid };
+  return saleOnly ? { paid: "", salePaid: paid } : { paid, salePaid: "" };
 }
 
 /**
@@ -294,6 +312,8 @@ export type EditableOrder = {
   returned: boolean;
   total_price: number;
   amount_paid: number;
+  /** La part de la vente dans `amount_paid`. */
+  sale_amount_paid?: number;
   caution_amount: number;
   notes: string | null;
   order_lines: {
@@ -420,6 +440,9 @@ export function draftFromOrder(
     cursor = Math.max(cursor, index + 1);
   }
 
+  const salePaid = sales.length ? Number(order.sale_amount_paid ?? 0) : 0;
+  const rentalPaid = Number(order.amount_paid) - salePaid;
+
   return {
     ...EMPTY_DRAFT,
     customerName: order.customer_name,
@@ -445,7 +468,8 @@ export function draftFromOrder(
     sales,
     salePrice: sales.length ? String(saleTotal) : "",
     salePriceTouched: true,
-    paid: order.amount_paid ? String(order.amount_paid) : "",
+    paid: rentalPaid ? String(rentalPaid) : "",
+    salePaid: salePaid ? String(salePaid) : "",
     caution: order.caution_amount ? String(order.caution_amount) : "",
     notes: order.notes ?? "",
   };

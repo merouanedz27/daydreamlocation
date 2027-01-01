@@ -684,6 +684,8 @@ export type Database = {
           returned_by: string | null;
           returned_at: string | null;
           verified: boolean;
+          sale_total: number;
+          sale_amount_paid: number;
         };
         Insert: {
           order_no?: string;
@@ -712,6 +714,8 @@ export type Database = {
           returned_by?: string | null;
           returned_at?: string | null;
           verified?: boolean;
+          sale_total?: number;
+          sale_amount_paid?: number;
         };
         Update: {
           order_no?: string;
@@ -740,6 +744,8 @@ export type Database = {
           returned_by?: string | null;
           returned_at?: string | null;
           verified?: boolean;
+          sale_total?: number;
+          sale_amount_paid?: number;
         };
         Relationships: [
           {
@@ -1061,6 +1067,7 @@ export type Database = {
           p_order_id: number;
           p_amount: number;
           p_client_op_id?: string;
+          p_sale_amount?: number;
         };
         Returns: number;
       };
@@ -1084,6 +1091,7 @@ export type Database = {
           p_caution_amount?: number;
           p_notes?: string;
           p_lines?: Json;
+          p_sale_amount_paid?: number;
         };
         Returns: number;
       };
@@ -1100,6 +1108,7 @@ export type Database = {
           p_caution_amount?: number;
           p_notes?: string;
           p_lines?: Json;
+          p_sale_amount_paid?: number;
         };
         Returns: number;
       };
@@ -1266,6 +1275,7 @@ export type Database = {
           p_picked_up?: boolean;
           p_returned?: boolean;
           p_lines?: Json;
+          p_sale_amount_paid?: number;
         };
         Returns: number;
       };
@@ -1284,6 +1294,7 @@ export type Database = {
           p_picked_up?: boolean;
           p_returned?: boolean;
           p_lines?: Json;
+          p_sale_amount_paid?: number;
         };
         Returns: number;
       };

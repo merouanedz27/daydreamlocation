@@ -16,7 +16,13 @@ import { sendOrQueue } from "@/lib/offline/outbox";
 import { useOutbox } from "@/components/offline-sync";
 import type { CheckField, OutboxItem } from "@/lib/offline/types";
 import { formatDate, formatNumber } from "@/lib/format";
-import { DONE_NAME_CLASS, isOrderDone, type OrderRow as Order } from "@/lib/orders-query";
+import {
+  DONE_NAME_CLASS,
+  isOrderDone,
+  paymentSplit,
+  type OrderRow as Order,
+  type PaymentSplit,
+} from "@/lib/orders-query";
 import { daysBetween, todayIso } from "@/lib/rental-range";
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/i18n/routing";
@@ -159,6 +165,7 @@ export function OrderListRow({
           name={order.customer_name}
           balance={order.balance ?? 0}
           amountPaid={order.amount_paid}
+          split={paymentSplit(order)}
         />
       )}
 
@@ -306,11 +313,13 @@ function QuickCollect({
   name,
   balance,
   amountPaid,
+  split,
 }: {
   orderId: number;
   name: string;
   balance: number;
   amountPaid: number;
+  split: PaymentSplit | null;
 }) {
   const t = useTranslations();
   const [open, setOpen] = useState(false);
@@ -336,6 +345,7 @@ function QuickCollect({
         name={name}
         balance={balance}
         amountPaid={amountPaid}
+        split={split}
         onSuccess={(wasQueued) => wasQueued && setQueued(true)}
       />
     </>

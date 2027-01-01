@@ -50,6 +50,8 @@ export type OutboxOp =
       kind: "payment";
       orderId: number;
       amount: number;
+      /** La part de la vente dans `amount`, commande mixte seulement. */
+      saleAmount?: number;
       direction: "payment" | "refund";
       /** Rend le renvoi sans effet en base (`client_op_id`). */
       opId: string;
