@@ -70,6 +70,7 @@ export async function setNotificationPrefs(input: {
   id: string;
   notify_new_order: boolean;
   notify_daily: boolean;
+  notify_alteration: boolean;
   email_locale: string;
 }): Promise<NotifyResult> {
   const profile = await getProfile();

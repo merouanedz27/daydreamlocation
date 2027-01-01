@@ -18,7 +18,8 @@ import {
 import type { Locale } from "@/i18n/routing";
 
 /*
- * Les trois e-mails, aux SEULS administrateurs. Les destinataires se lisent avec le client
+ * Les e-mails, aux SEULS administrateurs — sauf « Retouche terminée », qui va
+ * aux personnes choisies, équipe comprise. Les destinataires se lisent avec le client
  * ADMIN : le résumé du soir part d'une tâche planifiée, sans session, et un
  * membre `staff` qui saisit une commande ne voit pas les profils des autres
  * (`profiles_read`). Seuls nom, adresse, langue et préférences sont lus.
@@ -34,12 +35,12 @@ export type Recipient = {
   email_locale: Locale;
 };
 
-type Flag = "notify_new_order" | "notify_daily";
+type Flag = "notify_new_order" | "notify_daily" | "notify_alteration";
 
 /**
  * Les ADMINISTRATEURS actifs qui ont une adresse — et, le cas échéant, la case
- * cochée. Un membre `staff` ne reçoit JAMAIS d'e-mail, quelle que soit sa
- * case : c'est le choix du propriétaire (et le coût de l'envoi reste bas).
+ * cochée. Un modérateur ou un membre `staff` ne reçoit que « Retouche terminée », et seulement
+ * s'il est coché ; ses autres cases sont ignorées. Le tailleur, jamais rien.
  */
 export async function getRecipients(flag?: Flag, excludeId?: string): Promise<Recipient[]> {
   const admin = createAdminClient();
@@ -47,7 +48,7 @@ export async function getRecipients(flag?: Flag, excludeId?: string): Promise<Re
     .from("profiles")
     .select("id, full_name, email, email_locale")
     .eq("is_active", true)
-    .eq("role", "owner")
+    .in("role", flag === "notify_alteration" ? ["owner", "moderator", "staff"] : ["owner"])
     .not("email", "is", null);
   if (flag) request = request.eq(flag, true);
   if (excludeId) request = request.neq("id", excludeId);
@@ -397,15 +398,15 @@ export type AlterationDone = {
 };
 
 /**
- * Le tailleur a scanné une étiquette : la retouche est faite. À tous les
- * administrateurs, quelle que soit leur case « Nouvelle commande » — c'est un
- * signal d'atelier, pas une commande. Rien n'est envoyé sur un second scan
+ * Le tailleur a scanné une étiquette : la retouche est faite. Aux seules
+ * personnes cochées « Retouche terminée » (Paramètres → E-mails),
+ * administrateurs ou équipe ; personne au départ. Rien n'est envoyé sur un second scan
  * (l'action ne nous appelle pas).
  */
 export async function notifyAlterationDone(done: AlterationDone): Promise<void> {
   if (!emailConfigured()) return;
   try {
-    const recipients = await getRecipients();
+    const recipients = await getRecipients("notify_alteration");
     if (recipients.length === 0) return;
 
     const mails: Mail[] = await Promise.all(

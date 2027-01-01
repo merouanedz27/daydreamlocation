@@ -57,6 +57,7 @@ export const notificationPrefsSchema = z.object({
   id: z.string().uuid(),
   notify_new_order: z.boolean(),
   notify_daily: z.boolean(),
+  notify_alteration: z.boolean(),
   email_locale: z.enum(EMAIL_LOCALES),
 });
 

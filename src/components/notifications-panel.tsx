@@ -41,7 +41,7 @@ export function NotificationsPanel({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sending, startSending] = useTransition();
 
-  const reachable = members.filter((m) => m.email);
+  const reachable = members.filter((m) => m.role === "owner" && m.email);
 
   function send(event: React.FormEvent) {
     event.preventDefault();
@@ -176,6 +176,17 @@ export function NotificationsPanel({
   );
 }
 
+const PREF_LABELS = {
+  notify_new_order: "notifications.newOrder",
+  notify_daily: "notifications.daily",
+  notify_alteration: "notifications.alterationDone",
+} as const;
+type PrefKey = keyof typeof PREF_LABELS;
+
+const OWNER_PREFS: PrefKey[] = ["notify_new_order", "notify_daily", "notify_alteration"];
+/** Modérateur ou équipe : seulement « Retouche terminée ». */
+const TEAM_PREFS: PrefKey[] = ["notify_alteration"];
+
 /**
  * Une carte par membre. Chaque changement s'enregistre AUSSITÔT — affiché
  * d'abord, annulé si le serveur refuse : pas de bouton « Enregistrer » à
@@ -194,6 +205,7 @@ function MemberPrefs({
   const [prefs, setPrefs] = useState({
     notify_new_order: member.notify_new_order,
     notify_daily: member.notify_daily,
+    notify_alteration: member.notify_alteration,
     email_locale: member.email_locale,
   });
   const [, startSaving] = useTransition();
@@ -245,7 +257,7 @@ function MemberPrefs({
       </div>
 
       <div className="mt-1">
-        {(["notify_new_order", "notify_daily"] as const).map((key) => (
+        {(member.role === "owner" ? OWNER_PREFS : TEAM_PREFS).map((key) => (
           <label key={key} className="flex min-h-11 items-center gap-3">
             <input
               type="checkbox"
@@ -254,9 +266,7 @@ function MemberPrefs({
               onChange={(e) => save({ [key]: e.target.checked })}
               className="accent-primary size-5 shrink-0"
             />
-            <span className="text-sm">
-              {t(key === "notify_new_order" ? "notifications.newOrder" : "notifications.daily")}
-            </span>
+            <span className="text-sm">{t(PREF_LABELS[key])}</span>
           </label>
         ))}
       </div>

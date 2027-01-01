@@ -921,6 +921,7 @@ export type Database = {
           work_start_date: string | null;
           pay_type: string;
           daily_rate: number | null;
+          notify_alteration: boolean;
         };
         Insert: {
           id: string;
@@ -935,6 +936,7 @@ export type Database = {
           work_start_date?: string | null;
           pay_type?: string;
           daily_rate?: number | null;
+          notify_alteration?: boolean;
         };
         Update: {
           id?: string;
@@ -949,6 +951,7 @@ export type Database = {
           work_start_date?: string | null;
           pay_type?: string;
           daily_rate?: number | null;
+          notify_alteration?: boolean;
         };
         Relationships: [
           {

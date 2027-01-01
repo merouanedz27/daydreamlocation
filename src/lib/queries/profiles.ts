@@ -39,16 +39,18 @@ export type NotificationMember = {
   id: string;
   full_name: string;
   email: string | null;
+  role: Role;
   is_active: boolean;
   notify_new_order: boolean;
   notify_daily: boolean;
+  notify_alteration: boolean;
   email_locale: "fr" | "ar";
 };
 
 /**
- * Les administrateurs ACTIFS et leurs préférences d'e-mail, pour l'écran
- * Notifications : seuls eux reçoivent des e-mails (`getRecipients`), un membre
- * `staff` n'y figure donc pas. Même garde que `getTeam` : `profiles_read` ne
+ * Les administrateurs et l'équipe ACTIFS, avec leurs préférences d'e-mail, pour
+ * Paramètres → E-mails. Modérateurs et `staff` ne peuvent recevoir que « Retouche
+ * terminée » (`getRecipients`) ; le tailleur n'y figure pas. Même garde que `getTeam` : `profiles_read` ne
  * montre tout qu'à un administrateur, la page ajoute `requireOwner`.
  */
 export async function getNotificationTeam(): Promise<NotificationMember[]> {
@@ -56,15 +58,18 @@ export async function getNotificationTeam(): Promise<NotificationMember[]> {
 
   const { data, error } = await supabase
     .from("profiles")
-    .select("id, full_name, email, is_active, notify_new_order, notify_daily, email_locale")
+    .select("id, full_name, email, role, is_active, notify_new_order, notify_daily, notify_alteration, email_locale")
     .eq("is_active", true)
-    .eq("role", "owner")
+    .in("role", ["owner", "moderator", "staff"])
     .order("full_name");
 
   if (error) throw error;
 
-  return (data ?? []).map((row) => ({
+  const members: NotificationMember[] = (data ?? []).map((row) => ({
     ...row,
+    role: row.role as Role,
     email_locale: row.email_locale === "ar" ? "ar" : "fr",
   }));
+  // Les administrateurs en tête ; le tri par nom est conservé dans chaque groupe.
+  return members.sort((a, b) => Number(b.role === "owner") - Number(a.role === "owner"));
 }
