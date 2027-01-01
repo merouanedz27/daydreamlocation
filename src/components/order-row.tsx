@@ -31,7 +31,8 @@ import type { Locale } from "@/i18n/routing";
 const MAX_THUMBS = 4;
 
 /**
- * Une commande sur UNE ligne, comme dans son AppSheet :
+ * Une commande sur UNE ligne, comme dans son AppSheet (deux lignes serrées
+ * quand `action` ajoute ses boutons) :
  *
  *   ✈ ✓  Nom du client                     📞  💬   03/10/2026
  *
@@ -77,74 +78,15 @@ export function OrderListRow({
     order.picked_up && !order.returned && daysBetween(todayIso(), order.return_due_date) < 0;
   const shownDate = date === "return" ? order.return_due_date : order.event_date;
   const collects = collect && (order.balance ?? 0) > 0;
-  // Appel, SMS et WhatsApp, plus les gestes de l'écran : au-delà de trois boutons,
-  // le nom prend sa propre ligne — à 390 px il ne lui restait presque rien.
-  const crowded =
-    (order.customer_phone ? 3 : 0) + [collects, verify, action].filter(Boolean).length > 3;
+  const dateText = late
+    ? t("orders.lateBy", {
+        count: formatNumber(-daysBetween(todayIso(), order.return_due_date), locale),
+      })
+    : formatDate(shownDate, locale);
+  const dateClass = late ? "text-warning-foreground font-medium" : "text-muted-foreground";
 
-  return (
-    <li
-      className={cn(
-        "flex items-center gap-1 overflow-hidden rounded-lg border",
-        crowded && "flex-wrap justify-end pb-1",
-        // Vert : « c'est bon ». Le rouge reste réservé à l'argent dû ($).
-        isVerified
-          ? "bg-success/20 border-success/40 border-s-success border-s-4"
-          : "border-border bg-card",
-      )}
-    >
-      <Link
-        href={`/commandes/${order.id}`}
-        className={cn(
-          "press-row hover:bg-muted/60 flex min-h-14 min-w-0 flex-1 items-center gap-2 py-2 ps-3 pe-1",
-          crowded && "basis-full",
-        )}
-      >
-        {/* Avec un bouton ✈ / ✓ en bout de ligne, la colonne d'icônes répète
-            ce qu'il montre déjà : sa place revient au nom du client. */}
-        {!action && <StatusIcons pickedUp={order.picked_up} returned={order.returned} />}
-        <span className="min-w-0 flex-1">
-          <span
-            className={cn(
-              // Deux lignes avant de couper : jusqu'à cinq boutons ronds
-              // partagent la ligne, le prénom doit rester lisible.
-              "line-clamp-2 font-medium break-words",
-              isOrderDone(order) && DONE_NAME_CLASS,
-            )}
-          >
-            <Highlight text={order.customer_name} />
-          </span>
-          <span
-            className={cn(
-              "tabular block text-xs",
-              late ? "text-warning-foreground font-medium" : "text-muted-foreground",
-            )}
-          >
-            {late
-              ? t("orders.lateBy", {
-                  count: formatNumber(-daysBetween(todayIso(), order.return_due_date), locale),
-                })
-              : formatDate(shownDate, locale)}
-          </span>
-          {/* Les vêtements de la commande en vignettes : l'équipe sait quoi
-              sortir (ou récupérer) sans ouvrir la fiche. */}
-          {order.photos && order.photos.length > 0 && (
-            <span className="mt-1 flex items-center gap-1">
-              {order.photos.slice(0, MAX_THUMBS).map((path) => (
-                <ModelThumb key={path} photo={path} className="size-8" />
-              ))}
-              {order.photos.length > MAX_THUMBS && (
-                <span className="text-muted-foreground tabular text-xs">
-                  {t("picker.morePhotos", {
-                    n: formatNumber(order.photos.length - MAX_THUMBS, locale),
-                  })}
-                </span>
-              )}
-            </span>
-          )}
-        </span>
-      </Link>
-
+  const buttons = (
+    <>
       {order.customer_phone && (
         <>
           <a
@@ -179,7 +121,126 @@ export function OrderListRow({
           name={order.customer_name}
         />
       )}
+    </>
+  );
+
+  // Sortie et Rentrés : deux lignes serrées — nom et date, puis les photos à
+  // côté des boutons. Le lien s'étire sur toute la carte (`after:inset-0`) ;
+  // les boutons passent au-dessus.
+  if (action) {
+    return (
+      <li
+        className={cn(
+          "relative overflow-hidden rounded-lg border ps-2 pe-1 pt-1.5",
+          isVerified
+            ? "bg-success/20 border-success/40 border-s-success border-s-4"
+            : "border-border bg-card",
+        )}
+      >
+        <Link
+          href={`/commandes/${order.id}`}
+          className="hover:after:bg-foreground/5 active:after:bg-foreground/10 focus-visible:after:ring-ring flex items-baseline gap-2 pe-1 outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-inset"
+        >
+          <span
+            className={cn(
+              "min-w-0 flex-1 truncate font-medium",
+              isOrderDone(order) && DONE_NAME_CLASS,
+            )}
+          >
+            <Highlight text={order.customer_name} />
+          </span>
+          <span className={cn("tabular shrink-0 text-xs", dateClass)}>{dateText}</span>
+        </Link>
+        <div className="flex items-center gap-1">
+          <CompactThumbs photos={order.photos ?? []} max={verify ? 2 : 3} />
+          <div className="relative z-10 ms-auto flex shrink-0 items-center">{buttons}</div>
+        </div>
+      </li>
+    );
+  }
+
+  return (
+    <li
+      className={cn(
+        "flex items-center gap-1 overflow-hidden rounded-lg border",
+        // Vert : « c'est bon ». Le rouge reste réservé à l'argent dû ($).
+        isVerified
+          ? "bg-success/20 border-success/40 border-s-success border-s-4"
+          : "border-border bg-card",
+      )}
+    >
+      <Link
+        href={`/commandes/${order.id}`}
+        className="press-row hover:bg-muted/60 flex min-h-14 min-w-0 flex-1 items-center gap-2 py-2 ps-3 pe-1"
+      >
+        <StatusIcons pickedUp={order.picked_up} returned={order.returned} />
+        <span className="min-w-0 flex-1">
+          <span
+            className={cn(
+              // Deux lignes avant de couper : jusqu'à cinq boutons ronds
+              // partagent la ligne, le prénom doit rester lisible.
+              "line-clamp-2 font-medium break-words",
+              isOrderDone(order) && DONE_NAME_CLASS,
+            )}
+          >
+            <Highlight text={order.customer_name} />
+          </span>
+          <span className={cn("tabular block text-xs", dateClass)}>{dateText}</span>
+          {/* Les vêtements de la commande en vignettes : l'équipe sait quoi
+              sortir (ou récupérer) sans ouvrir la fiche. */}
+          {order.photos && order.photos.length > 0 && (
+            <span className="mt-1 flex items-center gap-1">
+              {order.photos.slice(0, MAX_THUMBS).map((path) => (
+                <ModelThumb key={path} photo={path} className="size-8" />
+              ))}
+              {order.photos.length > MAX_THUMBS && (
+                <span className="text-muted-foreground tabular text-xs">
+                  {t("picker.morePhotos", {
+                    n: formatNumber(order.photos.length - MAX_THUMBS, locale),
+                  })}
+                </span>
+              )}
+            </span>
+          )}
+        </span>
+      </Link>
+
+      {buttons}
     </li>
+  );
+}
+
+/**
+ * Les vignettes dans la place laissée par les boutons. Sous 390 px, une de
+ * moins ; sous 360 px, aucune : les boutons gardent leurs 44 px. Le « +N » se
+ * pose sur la dernière photo visible, il ne prend pas de largeur.
+ */
+function CompactThumbs({ photos, max }: { photos: string[]; max: number }) {
+  const t = useTranslations();
+  const { locale } = useParams<{ locale: Locale }>();
+
+  const more = (shown: number, className?: string) =>
+    photos.length > shown && (
+      <span
+        className={cn(
+          "bg-foreground/70 text-background tabular absolute inset-0 flex items-center justify-center rounded-md text-xs font-medium",
+          className,
+        )}
+      >
+        {t("picker.morePhotos", { n: formatNumber(photos.length - shown, locale) })}
+      </span>
+    );
+
+  return (
+    <span className="flex shrink-0 items-center gap-1 max-[359px]:hidden">
+      {photos.slice(0, max).map((path, i) => (
+        <span key={path} className={cn("relative", i === max - 1 && "max-[389px]:hidden")}>
+          <ModelThumb photo={path} className="size-7" />
+          {i === max - 1 && more(max)}
+          {i === max - 2 && more(max - 1, "min-[390px]:hidden")}
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -285,7 +346,7 @@ function CheckButton({
       disabled={isPending}
       onClick={toggle}
       className={cn(
-        "press me-2 flex h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full border px-3 text-sm",
+        "press ms-1 flex h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full border px-3 text-sm",
         shown
           ? field === "verified"
             ? "bg-success text-background border-transparent"
@@ -379,7 +440,7 @@ export function OrderRowList({
   verify?: boolean;
 }) {
   return (
-    <ul className="space-y-2">
+    <ul className={action ? "space-y-1.5" : "space-y-2"}>
       {orders.map((order) => (
         <OrderListRow
           key={order.id}

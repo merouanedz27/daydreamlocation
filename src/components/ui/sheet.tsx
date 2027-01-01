@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { cn } from "cn"
+import { CloseOnBack } from "@/components/ui/close-on-back"
 import { Dialog as SheetPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
@@ -37,7 +38,10 @@ function SheetOverlay({
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        // Ni flou (redessiné à chaque image sur toute la page : saccades sur
+        // téléphone), ni retour à l'état visible entre la fin de l'animation et
+        // le démontage : d'où `fill-mode: forwards`.
+        "fixed inset-0 z-50 bg-black/30 duration-250 ease-out data-closed:[animation-fill-mode:forwards]! data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
         className
       )}
       {...props}
@@ -55,6 +59,7 @@ function SheetContent({
   side?: "top" | "right" | "bottom" | "left"
   showCloseButton?: boolean
 }) {
+  const closeRef = React.useRef<HTMLButtonElement>(null)
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -65,9 +70,10 @@ function SheetContent({
         // `slide-in-from-left/right` devenus `start-0`/`end-0` et
         // `slide-in-from-start/end`. `side="right"` se lit donc « côté fin » :
         // à droite en français, à gauche en arabe, animation comprise.
-        // Glissement sur 100 % et non 10 : c'est un tiroir, pas un fondu.
+        // Glissement sur 100 % et non 10 : c'est un tiroir, pas un fondu — il
+        // reste OPAQUE sur les côtés (la page se voyait au travers).
         className={cn(
-          "fixed z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg transition duration-200 ease-in-out data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=left]:inset-y-0 data-[side=left]:start-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-e data-[side=right]:inset-y-0 data-[side=right]:end-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-s data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-[side=bottom]:data-open:slide-in-from-bottom-10 data-[side=left]:data-open:slide-in-from-start-[100%] data-[side=right]:data-open:slide-in-from-end-[100%] data-[side=top]:data-open:slide-in-from-top-10 data-closed:animate-out data-closed:fade-out-0 data-[side=bottom]:data-closed:slide-out-to-bottom-10 data-[side=left]:data-closed:slide-out-to-start-[100%] data-[side=right]:data-closed:slide-out-to-end-[100%] data-[side=top]:data-closed:slide-out-to-top-10",
+          "data-closed:[animation-fill-mode:forwards]! fixed z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg duration-250 ease-out data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=left]:inset-y-0 data-[side=left]:start-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-e data-[side=right]:inset-y-0 data-[side=right]:end-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-s data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm data-open:animate-in data-[side=bottom]:data-open:fade-in-0 data-[side=top]:data-open:fade-in-0 data-[side=bottom]:data-open:slide-in-from-bottom-10 data-[side=left]:data-open:slide-in-from-start-[100%] data-[side=right]:data-open:slide-in-from-end-[100%] data-[side=top]:data-open:slide-in-from-top-10 data-closed:animate-out data-[side=bottom]:data-closed:fade-out-0 data-[side=top]:data-closed:fade-out-0 data-[side=bottom]:data-closed:slide-out-to-bottom-10 data-[side=left]:data-closed:slide-out-to-start-[100%] data-[side=right]:data-closed:slide-out-to-end-[100%] data-[side=top]:data-closed:slide-out-to-top-10",
           className
         )}
         {...props}
@@ -86,6 +92,9 @@ function SheetContent({
             </Button>
           </SheetPrimitive.Close>
         )}
+        <CloseOnBack closeRef={closeRef}>
+          <SheetPrimitive.Close ref={closeRef} hidden aria-hidden tabIndex={-1} />
+        </CloseOnBack>
       </SheetPrimitive.Content>
     </SheetPortal>
   )

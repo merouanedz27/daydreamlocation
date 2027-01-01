@@ -37,6 +37,36 @@ const SWITCHED_KEY = "dd.switchedTo";
 
 export type CurrentAccount = { id: string; name: string };
 
+/**
+ * La liste et le mot de passe n'ont pas la même hauteur : sans ceci, « Retour »
+ * faisait SAUTER le tiroir d'un coup. Il glisse de l'ancienne hauteur à la
+ * nouvelle. `ResizeObserver` répond avant l'affichage : aucun saut visible.
+ * (Le vide sous un tiroir soulevé est peint par vaul, `::after`.)
+ */
+function smoothHeight(node: HTMLElement | null) {
+  if (!node) return;
+  let previous = 0;
+  const observer = new ResizeObserver(() => {
+    const height = node.offsetHeight;
+    const delta = height - previous;
+    const moving = node.getAnimations().some((a) => a instanceof CSSAnimation);
+    if (
+      previous &&
+      delta &&
+      !moving &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      node.animate([{ transform: `translateY(${delta}px)` }, { transform: "translateY(0)" }], {
+        duration: 280,
+        easing: "cubic-bezier(0.32, 0.72, 0, 1)",
+      });
+    }
+    previous = height;
+  });
+  observer.observe(node);
+  return () => observer.disconnect();
+}
+
 /** `null` : la liste. Sinon le mot de passe, pour un compte connu ou nouveau. */
 type PasswordFor = { account: DeviceAccount | null } | null;
 
@@ -190,6 +220,7 @@ export function AccountSwitcher({
       }}
     >
       <DrawerContent
+        ref={smoothHeight}
         className="max-h-[92svh]"
         onEscapeKeyDown={(e) => {
           if (isPending) e.preventDefault();
