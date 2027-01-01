@@ -1144,7 +1144,7 @@
     "subject": "Objet",
     "message": "Message",
     "recipients": "Destinataires",
-    "everyone": "Tous les administrateurs ({count})",
+    "everyone": "Tous ({count})",
     "choose": "Choisir",
     "send": "Envoyer",
     "sentToast": "{count, plural, one {Envoyé à # administrateur} other {Envoyé à # administrateurs}}",

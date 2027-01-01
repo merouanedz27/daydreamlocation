@@ -1144,7 +1144,7 @@
     "subject": "الموضوع",
     "message": "الرسالة",
     "recipients": "المستلمون",
-    "everyone": "كل المسؤولين ({count})",
+    "everyone": "الكل ({count})",
     "choose": "اختيار",
     "send": "إرسال",
     "sentToast": "{count, plural, one {أُرسلت إلى مسؤول واحد} other {أُرسلت إلى # مسؤولين}}",
